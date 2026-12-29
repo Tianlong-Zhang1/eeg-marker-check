@@ -1,0 +1,54 @@
+{
+  "synthetic": true,
+  "rateHz": 1000,
+  "toleranceMs": 10,
+  "referenceSec": 0,
+  "offsetMs": 180,
+  "driftPpm": 80,
+  "jitterBoundMs": 0.5,
+  "sampleStepMs": 1,
+  "stimulusCount": 100,
+  "recordedStimulusCount": 100,
+  "expected": {
+    "ok": 98,
+    "late": 1,
+    "missing": 1,
+    "extra": 1,
+    "ambiguous": 0
+  },
+  "anomalies": [
+    {
+      "status": "missing",
+      "a": 36,
+      "aRow": 38,
+      "trial": 37,
+      "code": "11",
+      "onsetMs": 40444,
+      "b": null,
+      "bRow": null
+    },
+    {
+      "status": "extra",
+      "a": null,
+      "aRow": null,
+      "code": "99",
+      "b": 53,
+      "bRow": 64,
+      "sample1": 59133,
+      "observedMs": 59132
+    },
+    {
+      "status": "late",
+      "a": 67,
+      "aRow": 69,
+      "trial": 68,
+      "code": "12",
+      "onsetMs": 73133,
+      "b": 67,
+      "bRow": 78,
+      "sample1": 73364,
+      "observedMs": 73363,
+      "injectedDelayMs": 44
+    }
+  ]
+}

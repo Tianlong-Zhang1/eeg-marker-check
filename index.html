@@ -1,0 +1,1720 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>Marker Check · 脑电事件核对</title>
+<meta name="description" content="Compare experiment event logs against EEG markers locally. Check timing residuals and unmatched triggers with source-line references. CSV, TSV and BrainVision VMRK.">
+<style>/* Marker Check • system fonts only */
+:root{--ink:#132f41;--sub:#536974;--teal:#087d70;--strong:#026b60;--rule:#dce5e7;--surface:#fff;--bg:#f3f7f7;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,ol,ul,dl,dd{margin:0}
+button,input,select{font:inherit;color:inherit}
+button,label:has(input[type=checkbox]),select,summary{cursor:pointer}
+button{background:none;border:0;padding:0}
+button,input,select,.panel{border-radius:8px}
+button{font-weight:550;transition:background .15s,color .15s,border-color .15s}
+button[disabled],input[disabled],select[disabled]{cursor:default;opacity:.62}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,th:focus-visible,[tabindex]:focus-visible{outline:3px solid #12a493;outline-offset:3px}
+[hidden]{display:none!important}
+.icon{height:17px;width:17px;flex-shrink:0;vertical-align:middle}
+.inline,.btn,.plain,.status,.chip,.secure,.wordmark,.head-actions,.files,.fileTag,.filters,.metric-top,.fieldrow,.info,.issue-line,.spread{display:flex;align-items:center;gap:8px}
+.btn{justify-content:center;padding:0 15px;min-height:40px;border:1px solid #cbd9db;background:#fff;color:var(--ink);font-size:13px;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:#83aca8;background:#f3fbfa}
+.btn.primary{color:white;background:var(--strong);border-color:var(--strong)}
+.btn.primary:hover:not(:disabled){background:#00594f;border-color:#00594f}
+.btn.mini{min-height:34px;padding:0 12px;font-size:12px}
+.plain{color:var(--sub);min-height:32px;font-size:13px}
+.plain:hover:not(:disabled){color:var(--strong);text-decoration:underline;text-underline-offset:3px}
+.spread{justify-content:space-between}
+.wrap{width:min(1160px,calc(100% - 80px));margin:auto}
+.site-head{background:white;border-bottom:1px solid var(--rule)}
+.site-head .wrap{min-height:64px}
+.wordmark{font-size:19px;font-weight:710;letter-spacing:-.75px;gap:10px}
+.mark{width:32px;height:32px;display:block}
+.head-actions{gap:20px}
+.secure{color:var(--teal);font-size:12px;font-weight:550;gap:5px}
+.secure svg{width:15px}
+#lang{min-height:30px;padding:0 11px;border:1px solid var(--rule);font-size:12px;background:white}
+#lang:hover{background:#ebf5f3}
+h1{font-weight:670;letter-spacing:-.75px;font-size:29px;line-height:1.35}
+h2{font-size:16px;line-height:1.45;letter-spacing:-.23px;font-weight:650}
+h3{font-size:14px;line-height:1.5}
+.muted{color:var(--sub)}
+.small,.hint,.subline{font-size:12px;color:var(--sub)}
+.hero{padding:28px 0 24px;gap:20px}
+.hero-left{min-width:0}
+.heading{gap:13px;flex-wrap:wrap}
+.chip{display:inline-flex;line-height:1.4;padding:4px 9px;color:#425b78;background:#e5edf5;border-radius:5px;font-size:12px;font-weight:550}
+.chip.teal{background:#e6f5f1;color:#076a5f}
+.chip.amber{background:#fdf0dc;color:#88460f}
+.files{margin-top:8px;color:var(--sub);font-size:12px;gap:16px;flex-wrap:wrap;row-gap:4px}
+.fileTag{gap:6px;min-width:0;max-width:100%}
+.fileTag strong,.index{display:inline-flex;align-items:center;justify-content:center;height:18px;min-width:18px;padding:0 4px;font:600 11px var(--mono);border-radius:4px;color:#406779;background:#e1ebee}
+.filename{word-break:break-all;unicode-bidi:isolate}
+.fileTag .filename{max-width:225px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.hero-actions{gap:10px;flex-shrink:0;flex-wrap:wrap}
+.panel{background:#fff;border:1px solid var(--rule);border-radius:14px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:18px;overflow:hidden}
+.metric{position:relative;padding:19px 24px 18px}
+.metric+.metric:before{position:absolute;content:"";height:58%;width:1px;left:0;top:21%;background:var(--rule)}
+.metric-top{font-size:13px;color:var(--sub);font-weight:550;gap:7px}
+.metric-top svg{width:16px;height:16px}
+.metric dd{font-size:33px;line-height:1.2;font-weight:630;letter-spacing:-1.3px;margin:5px 0 3px}
+.metric dd span{font-size:14px;color:var(--sub);font-weight:500;letter-spacing:0;padding-left:5px}
+.metric .subline{font-size:11.5px;line-height:1.5}
+.metric.warn dd,.metric.warn svg{color:#ba4e20}
+.metric.good dd,.metric.good svg{color:#067864}
+.visuals{display:grid;grid-template-columns:minmax(0,2.22fr) minmax(290px,1fr);gap:18px;align-items:stretch;margin:0 0 18px}
+.chart-card{padding:20px 22px 15px;min-width:0}
+.chart-title{flex-wrap:wrap;gap:5px 14px}
+.chart-title .legend{display:flex;align-items:center;gap:13px;font-size:11.5px;color:var(--sub)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{display:inline-block;width:7px;height:7px;background:#078675;border-radius:50%}
+.legend i.outlier{border-radius:1px;background:#c45221;transform:rotate(45deg)}
+#chart{margin-top:3px;min-width:0;min-height:238px}
+#chart svg{display:block}
+.chart-foot{font-size:11.5px;color:var(--sub);line-height:1.45;margin-top:1px}
+.insight{background:#143444;color:white;position:relative;padding:21px 22px 18px;display:flex;flex-direction:column;border:1px solid #173949}
+.insight .muted,.insight .small{color:#c1d2d9}
+.insight .muted{margin:6px 0 13px;font-size:12px}
+.insight .small{border-top:1px solid #38535f;margin-top:auto;padding-top:13px;font-size:11.7px;line-height:1.65}
+.insight .stamp{border:1px solid #51847f;color:#94e8d3;background:#1b454e;font-weight:550;font-size:11px;padding:3px 7px;border-radius:5px}
+.insight .stamp.caution{border-color:#9e7a4f;color:#ffdb98;background:#463e36}
+.issue-line{width:100%;justify-content:space-between;font-size:13px;font-weight:450;border-radius:6px;text-align:left;padding:7px 8px;margin:0 -8px;box-sizing:content-box}
+.issue-line:hover,.issue-line[aria-pressed=true]{background:#254755}
+.issue-line .count{font:600 16px var(--mono);margin-left:auto}
+.issue-line .icon{opacity:.6;width:14px}
+.issue-list{margin-bottom:13px}
+.issue-line:disabled{opacity:.73}
+.token{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dot,#078675);flex-shrink:0}
+.missing{--tint:#fbecef;--fg:#a63850;--dot:#b74056;--darkDot:#fb96ad}
+.extra{--tint:#f0edfb;--fg:#5b46a5;--dot:#6554bf;--darkDot:#c5b0fa}
+.late{--tint:#faeee7;--fg:#a74315;--dot:#c45221;--darkDot:#ffae7a}
+.ambiguous{--tint:#fcf2db;--fg:#855a0e;--dot:#936315;--darkDot:#f6ce78}
+.ok{--tint:#e7f5f1;--fg:#0c705e;--dot:#078675;--darkDot:#78d9c1}
+.issue-line .token{background:var(--darkDot)}
+.notice{border-radius:10px;border:1px solid #ead3ad;background:#fffaef;color:#74430d;margin:0 0 16px;font-size:13px;padding:12px 16px;line-height:1.7}
+.notice ul{padding-left:20px}
+.notice.error{background:#fff2f1;color:#932c2f;border-color:#ebc2bf}
+.table-card{overflow:hidden}
+.table-top{padding:17px 21px 15px;flex-wrap:wrap;gap:14px}
+.table-top .inline{flex-wrap:wrap}
+.tabs{display:inline-flex;background:#ebf1f2;padding:3px;border-radius:8px;gap:2px;margin-left:6px}
+.tabs button{font-size:12px;font-weight:500;min-height:28px;border-radius:6px;padding:2px 11px;color:var(--sub)}
+.tabs button[aria-pressed=true]{color:var(--ink);background:white;box-shadow:0 1px 3px #2038481a;font-weight:600}
+.table-wrap{overflow:auto;overscroll-behavior-inline:contain}
+.swipe-hint{margin:0 14px 10px;font-size:12px;color:#43616a}
+.metric dd{overflow-wrap:anywhere}
+.metric .subline{overflow-wrap:anywhere}
+.metric dd:has(span){font-size:clamp(18px,3.35vw,33px)}
+@media(max-width:550px){.metric dd:has(span){font-size:clamp(21px,6.6vw,26px)}}
+table{font-size:12px;border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{text-align:right;white-space:nowrap;border-top:1px solid #e2e9eb;padding:10px 14px;line-height:1.55}
+th{background:#f5f8f9;color:#526975;font-weight:550;font-size:11.5px}
+td{font-family:var(--mono);font-size:12.5px}
+th:first-child,td:first-child{padding-left:22px;text-align:left;font-family:inherit}
+th:last-child,td:last-child{padding-right:22px}
+td.code{text-align:right;white-space:pre-wrap;word-break:break-all;max-width:160px;min-width:65px;unicode-bidi:isolate}
+td.emph{font-weight:600;color:var(--fg)}
+tbody tr:hover,tbody tr.focus{background:#eef9f6}
+.status{display:inline-flex;font-family:inherit;border-radius:5px;padding:3px 8px;line-height:1.4;background:var(--tint);color:var(--fg);gap:6px;white-space:nowrap;font-size:12px;font-weight:550}
+.status .token{width:6px;height:6px}
+.empty{text-align:center!important;font:13px/1.6 inherit;color:var(--sub);padding:25px}
+.table-end{padding:12px 21px;border-top:1px solid var(--rule);flex-wrap:wrap;font-size:12px;color:var(--sub);gap:12px}
+.table-end .inline{gap:12px}
+.table-end .btn{min-height:28px;padding:1px 8px}
+.section{margin-top:16px}
+details>summary{padding:16px 20px;font-size:13px;font-weight:600}
+details .details{padding:0 20px 18px;font-size:12.5px;color:var(--sub);line-height:1.75}
+.details p+p,.details h3{margin-top:10px}
+.details h3{color:var(--ink)}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.detail-grid strong{color:var(--ink)}
+.detail-grid p{overflow-wrap:anywhere}
+footer{padding:22px 0 34px;font-size:12px;color:var(--sub)}
+footer .plain{font-size:12px}
+footer .inline{gap:18px}
+.print-only{display:none}
+.dialog{position:relative;margin:auto;border:0;border-radius:15px;max-height:88vh;width:min(650px,94%);color:var(--ink);padding:25px 28px;box-shadow:0 20px 90px #072a3926}
+.dialog::backdrop{background:#102c3c80}
+.dialog h2{font-size:19px}
+.dialog h3{margin:18px 0 4px}
+.dialog p{color:var(--sub);font-size:13px;line-height:1.8}
+.dialog .btn{margin-top:18px}
+.setup .hero{padding-bottom:19px}
+.setup .hero .muted{margin-top:6px;font-size:13px}
+.uploader{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.file-card{padding:21px;min-width:0}
+.index{font-size:13px;background:#deefeb;color:#047369;height:26px;width:26px;border-radius:6px}
+.drop{display:flex;flex-direction:column;position:relative;align-items:center;justify-content:center;gap:5px;background:#f6faf9;border:1.5px dashed #9dbbb8;border-radius:10px;margin:18px 0 10px;padding:20px 13px;text-align:center;min-height:142px;overflow:hidden}
+.drop.active,.drop:focus-within,.drop:hover{border-color:var(--teal);background:#eef9f5}
+.drop input{position:absolute;width:100%;height:100%;opacity:0;top:0;left:0;cursor:pointer}
+.drop>.icon{width:23px;height:23px;color:var(--teal);margin-bottom:2px}
+.drop strong{font-size:14px;word-break:break-all}
+.drop.loaded{min-height:85px;padding:13px}
+.drop.loaded>.icon{display:none}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.field{display:flex;flex-direction:column;gap:4px;color:var(--sub);font-size:12px;font-weight:550;min-width:0}
+.field select,.field input{background:#fff;border:1px solid #cbd8dc;width:100%;font-size:13px;font-weight:400;color:var(--ink);height:39px;padding:5px 9px;min-width:0;border-radius:7px}
+.field select:disabled,.field input:disabled{background:#f4f7f8;opacity:.82}
+.fieldrow.check{margin-top:15px;font-size:12px;color:var(--sub)}
+input[type=checkbox]{accent-color:#077465;width:16px;height:16px;margin:0}
+.preview{font:12px/1.6 var(--mono);overflow-wrap:anywhere;padding:12px;background:#f3f6f8;border-radius:7px;color:#435a68;margin-top:12px}
+.preview strong{display:block;font:550 12px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;margin-bottom:6px}
+.preview span{display:block;white-space:pre-wrap}
+.run-config{padding:20px 22px;margin:18px 0}
+.run-config .columns{grid-template-columns:repeat(3,1fr);margin:12px 0}
+.run-config .hint{margin-top:8px}
+.setup .notice{margin:14px 0 0;overflow-wrap:anywhere}
+#errors:not(:empty){margin-bottom:14px}
+.actions{display:flex;justify-content:flex-end;align-items:center;gap:12px;flex-wrap:wrap}
+@media(max-width:1024px){.wrap{width:calc(100% - 44px)}.metric{padding:17px}.visuals{grid-template-columns:minmax(0,2.1fr) minmax(250px,1fr)}.insight{padding:19px}.hero{gap:10px}.fileTag .filename{max-width:150px}.chart-card{padding:17px}.stats{font-size:12px}.metric dd{font-size:30px}}
+@media(max-width:850px){.wrap{width:calc(100% - 34px)}.hero{flex-wrap:wrap;align-items:flex-start;gap:16px;padding:23px 0 19px}.visuals{grid-template-columns:1fr;gap:14px;margin-bottom:14px}.issue-list{display:grid;grid-template-columns:1fr 1fr;gap:3px 28px}.stats{grid-template-columns:1fr 1fr;margin-bottom:14px}.metric:nth-child(3):before{display:none}.metric:nth-child(n+3){border-top:1px solid var(--rule)}.uploader{grid-template-columns:1fr;gap:14px}.detail-grid{grid-template-columns:1fr;gap:2px}.fileTag .filename{max-width:195px}}
+@media(max-width:550px){.wrap{width:calc(100% - 26px)}.site-head .wrap{min-height:55px}.wordmark{font-size:17px;gap:7px}.mark{width:27px;height:27px}.head-actions{gap:12px}.secure{display:none}.plain{font-size:12px}#lang{padding:0 8px}h1{font-size:24px}.hero{padding:19px 0 16px}.heading{gap:8px}.files{display:block;margin-top:6px}.fileTag+.fileTag{margin-top:4px}.fileTag .filename{max-width:192px}.hero-actions{gap:7px}.btn{font-size:12px;padding:0 11px;min-height:37px}.metric{padding:14px 13px 12px}.metric dd{font-size:26px;letter-spacing:-.8px}.metric dd span{font-size:12px}.metric-top{font-size:12px;gap:5px}.metric .subline{font-size:11px}.metric-top svg{width:14px}.chart-card{padding:14px 11px}.chart-title{padding:0 3px}.chart-title h2,h2{font-size:15px}.chart-title .legend{gap:9px;font-size:11px}.insight{padding:16px}.issue-list{grid-template-columns:1fr}.table-top{padding:14px}.table-top .inline{gap:6px}.tabs{margin-left:3px}.tabs button{padding:2px 8px}.table-end{padding:12px 14px}.table-top .btn{padding:0 9px}.panel{border-radius:11px}footer.spread{align-items:flex-start;flex-wrap:wrap}.file-card,.run-config{padding:15px}.run-config .columns{grid-template-columns:1fr}.columns{gap:11px}.dialog{padding:18px}td,th{padding:9px 11px}td:first-child,th:first-child{padding-left:14px}}
+@page{size:A4 portrait;margin:13mm 12mm}
+@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body,:root{background:white;color:#162f40;font-size:10pt}.wrap{width:100%}.no-print,.head-actions,.hero-actions,.tabs,.table-end,.table-top .btn,footer,.dialog,#regularTable{display:none!important}.print-only{display:block!important}.site-head .wrap{min-height:36px}.wordmark{font-size:15px}.mark{width:23px;height:23px}.hero{padding:12px 0}.hero h1{font-size:19px}.fileTag .filename{max-width:none;white-space:normal;overflow-wrap:anywhere}.stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:10px}.metric,.metric:nth-child(n+3){padding:11px;border:0}.metric dd,.metric dd:has(span){font-size:20px}.metric .subline,.metric-top{font-size:10px}.metric-top svg{display:none}.visuals{grid-template-columns:1fr;gap:8px;margin-bottom:8px}.insight{background:#fff;color:var(--ink);padding:9px 14px;border-color:var(--rule)}.insight .muted,.insight .small{color:#405d68;font-size:10px;margin:3px 0}.insight .small{border:0;padding-top:2px}.insight .stamp,.insight .stamp.caution{color:#163b39;background:white}.issue-list{display:flex;justify-content:space-between;gap:13px;margin:3px 0}.issue-line{width:auto;padding:0;margin:0;font-size:10px}.issue-line .count{font-size:12px}.issue-line .icon{display:none}.issue-line .token{background:var(--dot)}.chart-card{padding:10px 14px}.chart-foot{font-size:10px}.table-top{padding:10px 14px}.table-card{overflow:visible}.visuals,.stats,tr,.chart-card,.notice{break-inside:avoid}table{table-layout:fixed}td,th,td.code,th:first-child,td:first-child,th:last-child,td:last-child{padding:6px 3px;font-size:9px;white-space:normal;word-break:break-word;text-align:right}td:first-child,th:first-child{width:15%;text-align:left}td .status{font-size:9px;padding:2px 3px;white-space:normal}.print-only{font-size:10px;color:#415763;overflow-wrap:anywhere}.print-note{padding:9px 12px}.notice{font-size:10px;padding:8px 12px;margin-bottom:10px}.panel{border-radius:8px}#chart{min-height:0;width:100%;margin-top:4px}#chart svg{max-width:100%;height:auto}.insight .muted{display:none}.detail-grid{grid-template-columns:1fr 1fr;gap:20px}.print-only.section{break-inside:avoid}.details{padding:0 10px}.details p{font-size:10px}h2{font-size:13px}}
+</style>
+</head>
+<body>
+<noscript>请启用 JavaScript 以在本机核对事件。Enable JavaScript for local event checks.</noscript>
+<div id="app"></div>
+<script>
+/* MarkerCheck event reader. No file access, external requests or dependencies. */
+(() => {
+  'use strict';
+  const limits = { chars: 8 * 1024 * 1024, rows: 100000, columns: 512, cells: 1000000 };
+  const descriptions = {
+    EMPTY: 'No data records.',
+    LIMIT: 'File exceeds the reader limits.',
+    ENCODING: 'Use a UTF-8 text file without invalid characters.',
+    CSV_SYNTAX: 'Check quotation marks and field delimiters.',
+    CSV_COLUMNS: 'A record has a different number of fields from the header.',
+    HEADER: 'Provide at least two distinct, nonempty text column names.',
+    VMRK: 'Check the marker section, marker numbers and fields.',
+    SEGMENTS: 'Split discontinuous recordings into single segments first.',
+    COLUMNS: 'Select distinct valid columns and a valid type filter.',
+    UNIT: 'Check the time unit. BrainVision requires its original one-based positions.',
+    RATE: 'Enter a positive sampling frequency in Hz.',
+    TIME: 'Check the timestamp or sample number.',
+    ORDER: 'Time decreases within the selected events. Check the run and clock.',
+    CODE: 'Event code is missing or invalid.',
+    NO_EVENTS: 'No events remain after filtering.'
+  };
+  function fail(code, row) {
+    const error = new Error(descriptions[code]);
+    error.code = code;
+    if (row !== undefined) error.row = row;
+    throw error;
+  }
+  const forbidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/;
+  const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+  const isSegment = s => /^new\s+segment$/i.test(s.trim());
+  function numeric(value, error, row) {
+    const s = String(value).trim();
+    if (!decimal.test(s)) fail(error, row);
+    const n = Number(s);
+    // Reject e.g. 1e-500 instead of reporting it as zero.
+    if (!Number.isFinite(n) || (n === 0 && /[1-9]/.test(s.split(/[eE]/)[0]))) fail(error, row);
+    return n;
+  }
+  function labels(rows, type, vmrk) {
+    const values = new Set();
+    if (type >= 0) for (const r of rows) {
+      const v = r.cells[type].trim();
+      if (!v || (vmrk && isSegment(v))) continue;
+      if (v.length > 256 || forbidden.test(v)) fail('COLUMNS', r.row);
+      values.add(v);
+      if (values.size > 1024) fail('LIMIT', r.row);
+    }
+    return [...values];
+  }
+
+  // Record the first physical line, even when a quoted field spans several lines.
+  function delimited(text, format) {
+    const sep = format === 'tsv' ? '\t' : ',';
+    const rows = [];
+    let headers, i = 0, line = 1, cellCount = 0;
+    function newline() {
+      if (text[i++] === '\r' && text[i] === '\n') i++;
+      line++;
+    }
+    while (i < text.length) {
+      if (text[i] === '\r' || text[i] === '\n') { newline(); continue; }
+      const row = line, cells = [];
+      for (;;) {
+        if (cells.length >= limits.columns || ++cellCount > limits.cells) fail('LIMIT', row);
+        let value;
+        if (text[i] === '"') {
+          const start = ++i;
+          while (i < text.length) {
+            if (text[i] === '"') {
+              if (text[i + 1] !== '"') break;
+              i += 2;
+            } else if (text[i] === '\r' || text[i] === '\n') newline();
+            else i++;
+          }
+          if (i === text.length) fail('CSV_SYNTAX', row);
+          value = text.slice(start, i).replace(/""/g, '"');
+          i++;
+          if (i < text.length && ![sep, '\r', '\n'].includes(text[i])) fail('CSV_SYNTAX', line);
+        } else {
+          const start = i;
+          while (i < text.length && text[i] !== sep && text[i] !== '\r' && text[i] !== '\n') {
+            if (text[i] === '"') fail('CSV_SYNTAX', line);
+            i++;
+          }
+          value = text.slice(start, i);
+        }
+        cells.push(value);
+        if (text[i] !== sep) break;
+        i++;
+      }
+      if (i < text.length) newline();
+      if (!headers) {
+        headers = cells.map(h => h.trim());
+        if (headers.length < 2 ||
+            headers.some(h => !h || forbidden.test(h) || h.length > 256 || decimal.test(h)) ||
+            new Set(headers.map(h => h.toLowerCase())).size !== headers.length) fail('HEADER', row);
+      } else {
+        if (cells.length !== headers.length) fail('CSV_COLUMNS', row);
+        if (rows.length >= limits.rows) fail('LIMIT', row);
+        rows.push({row, cells});
+      }
+    }
+    if (!rows.length) fail('EMPTY');
+    const warnings = [];
+    const fields = headers.map(s => s.toLowerCase().replace(/[\s_./()（）\[\]-]/g, ''));
+    const timeKeys = ['onset','time','timestamp','latency','start','stimtime','eventtime','markertime','时间','时间戳','起始时间','刺激时间'];
+    const sampleKeys = ['sample','samples','sampleindex','samplepoint','position','采样点','采样序号'];
+    const seconds = ['s','seconds','sec','second','秒'];
+    const millis = ['ms','msec','milliseconds','millisecond','毫秒'];
+    const candidates = [];
+    for (const base of timeKeys) {
+      for (const suffix of ['', ...seconds, ...millis]) {
+        const col = fields.indexOf(base + suffix);
+        if (col >= 0) candidates.push({col, unit: millis.includes(suffix) ? 'ms' : 's',
+          uncertain: !suffix && base !== 'onset'});
+      }
+    }
+    for (const base of sampleKeys) {
+      for (const suffix of ['', '0', '1']) {
+        const col = fields.indexOf(base + suffix);
+        if (col >= 0) candidates.push({col, unit: suffix === '1' ? 'sample1' : 'sample0', uncertain: !suffix});
+      }
+    }
+    const find = keys => keys.map(k => fields.indexOf(k)).filter(k => k >= 0);
+    const codeCols = find(['code','eventcode','triggercode','stimcode','markercode','value','trigger','marker','description',
+      'eventid','event','label','事件码','刺激码','标记码','触发码','编码','标记','事件','trialtype','type']);
+    const typeCols = find(['type','eventtype','markertype','trialtype','类型','事件类型','标记类型']);
+    // Never silently compare the second column of a two-column onset/duration file.
+    const time = candidates[0]?.col ?? -1;
+    const code = codeCols[0] ?? -1;
+    const type = typeCols.find(c => c !== code && c !== time) ?? -1;
+    const unit = candidates[0]?.unit ?? 's';
+    if (candidates.length !== 1 || !codeCols.length ||
+        codeCols.filter(n => n !== type).length > 1) warnings.push('CHECK_COLUMNS');
+    if (!candidates.length || candidates[0].uncertain) warnings.push('CHECK_UNIT');
+    return {format, headers, rows, defaults: {time, code, type, unit, filter: ''},
+      types: labels(rows, type, false), warnings};
+  }
+
+  function vmrkFile(text) {
+    const rows = [], seen = new Set();
+    let inMarkers = false, found = false, segment = false, line = 0;
+    // Scan, rather than split the full input into a potentially huge array of blank lines.
+    const eol = /\r\n?|\n/g;
+    for (let pos = 0; pos < text.length; ) {
+      const match = eol.exec(text);
+      const s = text.slice(pos, match ? match.index : text.length).trim();
+      pos = match ? eol.lastIndex : text.length;
+      line++;
+      if (!s || s.startsWith(';')) continue;
+      if (/^\[[^\]]+\]$/.test(s)) {
+        inMarkers = /^\[\s*marker\s+infos\s*\]$/i.test(s);
+        if (inMarkers && found) fail('VMRK', line);
+        if (inMarkers) found = true;
+        continue;
+      }
+      if (!inMarkers) {
+        if (/^mk\d+\s*=/i.test(s)) fail('VMRK', line);
+        continue;
+      }
+      const marker = /^mk(\d+)\s*=(.*)$/i.exec(s);
+      if (!marker) fail('VMRK', line);
+      const id = Number(marker[1]);
+      if (!Number.isSafeInteger(id) || id <= 0 || seen.has(id)) fail('VMRK', line);
+      seen.add(id);
+      if (rows.length >= limits.rows) fail('LIMIT', line);
+      const parts = marker[2].split(',', 7);
+      if (parts.length < 5 || parts.length > 6 ||
+          (parts[5]?.trim() && !/^\d{20}$/.test(parts[5].trim()))) fail('VMRK', line);
+      // Dates and links to recordings are unnecessary for this relative-time comparison.
+      const cells = parts.slice(0, 5).map((v, j) => j < 2 ? v.replace(/\\1|\x01/g, ',') : v.trim());
+      const kind = cells[0].trim();
+      if (!kind || forbidden.test(kind)) fail('VMRK', line);
+      const uint = v => /^\d+$/.test(v) && Number.isSafeInteger(Number(v));
+      if (!uint(cells[2]) || Number(cells[2]) < 1) fail('TIME', line);
+      if ((cells[3] && !uint(cells[3])) ||
+          (cells[4] && cells[4] !== '-1' && !uint(cells[4]))) fail('VMRK', line);
+      if (isSegment(kind)) {
+        if (segment || Number(cells[2]) !== 1) fail('SEGMENTS', line);
+        segment = true;
+      }
+      rows.push({row: line, cells});
+    }
+    if (!found) fail('VMRK');
+    if (!rows.length) fail('EMPTY');
+    const types = labels(rows, 0, true);
+    const filter = types.includes('Stimulus') ? 'Stimulus' : '';
+    return {format: 'vmrk', headers: ['Type','Description','Position','Size','Channel'], rows,
+      defaults: {time: 2, code: 1, type: 0, unit: 'sample1', filter}, types, warnings: []};
+  }
+
+  function parse(input, filename = '') {
+    if (typeof input !== 'string') fail('ENCODING');
+    if (input.length > limits.chars) fail('LIMIT');
+    if (/[\x00\ufffd]/.test(input)) fail('ENCODING');
+    const text = input.replace(/^\ufeff/, '');
+    if (!text.trim()) fail('EMPTY');
+    if (/\.vmrk$/i.test(filename) || (!/\.(?:csv|tsv)$/i.test(filename) &&
+        (/^\s*Brain\s*Vision Data Exchange Marker File/i.test(text) ||
+         /^[ \t]*\[[ \t]*marker[ \t]+infos[ \t]*\][ \t]*\r?$/im.test(text)))) return vmrkFile(text);
+    const tsv = /\.tsv$/i.test(filename) ||
+      (!/\.csv$/i.test(filename) && /^[^\r\n]*\t/.test(text));
+    return delimited(text, tsv ? 'tsv' : 'csv');
+  }
+
+  function extract(parsed, options = {}) {
+    const {rows, headers, defaults, format} = parsed;
+    const {time, code, type, unit, filter, rate, normalize} = {...defaults, ...options};
+    const vmrk = format === 'vmrk';
+    const sample = unit === 'sample0' || unit === 'sample1';
+    const valid = i => Number.isInteger(i) && i >= 0 && i < headers.length;
+    if (!valid(time) || !valid(code) || time === code ||
+      (type !== -1 && (!valid(type) || type === time || type === code)) ||
+      typeof filter !== 'string' || (filter && type === -1)) fail('COLUMNS');
+    if ((!sample && unit !== 'ms' && unit !== 's') ||
+        (vmrk && (time !== 2 || code !== 1 || type !== 0 || unit !== 'sample1'))) fail('UNIT');
+    const hz = sample ? numeric(rate, 'RATE') : 1;
+    if (hz <= 0) fail('RATE');
+    const events = [], warnings = new Set(parsed.warnings), source = new Map(), kinds = new Set();
+    let skipped = 0;
+    for (const {row, cells} of rows) {
+      const kind = type === -1 ? '' : cells[type].trim();
+      if ((vmrk && isSegment(kind)) || (filter && kind !== filter)) { skipped++; continue; }
+      kinds.add(kind);
+      const s = cells[time].trim();
+      const n = numeric(s, 'TIME', row);
+      const origin = unit === 'sample1' ? 1 : 0;
+      if (sample && (!/^\+?\d+(?:\.0+)?$/.test(s) || !Number.isSafeInteger(n) || n < origin)) fail('TIME', row);
+      const t = sample ? (n - origin) / hz : unit === 'ms' ? n / 1000 : n;
+      // Millisecond differences should not be lost to a huge time origin.
+      if (!Number.isFinite(t) || (t === 0 && n !== origin) || Math.abs(t) * 1e6 > Number.MAX_SAFE_INTEGER) fail('TIME', row);
+      const previous = events[events.length - 1];
+      if (previous && t < previous.t) fail('ORDER', row);
+      if (previous && t === previous.t) warnings.add('SIMULTANEOUS');
+      const rawCode = cells[code], trimmed = rawCode.trim();
+      if (!trimmed || trimmed.length > 256 || forbidden.test(trimmed) || /^(?:n\/a|nan|null)$/i.test(trimmed)) fail('CODE', row);
+      const value = normalize === true && (!vmrk || kind === 'Stimulus')
+        ? trimmed.replace(/^S *([0-9]+)$/, '$1') : trimmed;
+      if (source.has(value) && source.get(value) !== rawCode) warnings.add('CODE_MERGE');
+      else source.set(value, rawCode);
+      events.push({code: value, t, row, rawCode});
+    }
+    if (!events.length) fail('NO_EVENTS');
+    if (kinds.size > 1) warnings.add('MIXED_TYPES');
+    return {events, skipped, warnings: [...warnings]};
+  }
+  globalThis.MarkerRead = Object.freeze({parse, extract});
+})();
+
+;
+/*
+ * Local timing audit for ordered event logs. No dependencies or file/network I/O.
+ * Internal time, offsets and residuals are in milliseconds. A is the reference
+ * clock. An affine correction estimates a relative clock rate, not a causal lag.
+ */
+(function (host) {
+  'use strict';
+
+  const MAX_EVENTS = 20000;
+  const EDGE_CAP = 250000;
+  const MAX_RATE = 0.002; // 2000 ppm. Refuse to silently "repair" unit/rate errors.
+  const EPS = 1e-7;
+  const lower = (list, x, value) => {
+    let l = 0, h = list.length;
+    while (l < h) {
+      const m = (l + h) >>> 1;
+      if (value(list[m]) < x) l = m + 1;
+      else h = m;
+    }
+    return l;
+  };
+  function median(values) {
+    const n = values.length;
+    if (!n) return NaN;
+    values.sort((a, b) => a - b);
+    return (values[n >>> 1] + values[(n - 1) >>> 1]) / 2;
+  }
+  function sample(xs, limit) {
+    if (xs.length <= limit) return xs;
+    return Array.from({length: limit}, (_, i) => xs[Math.round(i * (xs.length - 1) / (limit - 1))]);
+  }
+  function prepare(log, ref) {
+    if (!Array.isArray(log) || log.length > MAX_EVENTS) throw new RangeError('event_count');
+    const codes = new Map(), x = [];
+    let last = -Infinity;
+    for (let i = 0; i < log.length; i++) {
+      const event = log[i];
+      if (!event || typeof event.code !== 'string' || !event.code.trim()) throw new TypeError('event_code');
+      if (!Number.isFinite(event.t) || Math.abs(event.t) > 1e11) throw new RangeError('event_time');
+      if (event.t < last) throw new RangeError('event_order');
+      last = event.t;
+      x.push((event.t - ref) * 1000);
+      if (!codes.has(event.code)) codes.set(event.code, []);
+      codes.get(event.code).push(i);
+    }
+    return {log, codes, x, value: j => x[j]};
+  }
+
+  // A robust initial slope uses well-separated time points. Refine on central
+  // residuals only. Do not adjust the rate on short runs or weak trends.
+  function fit(points, tol) {
+    if (!points.length) return null;
+    const base = median(points.map(p => p.d));
+    const constant = {off: base, rate: 0};
+    const span = points[points.length - 1].x - points[0].x;
+    if (points.length < 8 || span < 20000 - EPS) return constant;
+    const s = sample(points, 49), slopes = [];
+    for (let i = 0; i < s.length; i++) {
+      for (let j = i + 1; j < s.length; j++) {
+        const dx = s[j].x - s[i].x;
+        if (dx >= span / 5) slopes.push((s[j].d - s[i].d) / dx);
+      }
+    }
+    if (slopes.length < 6) return constant;
+    let rate = median(slopes);
+    let off = median(points.map(p => p.d - rate * p.x));
+    const cutoff = Math.max(0.1, Math.min(2, tol * 0.15),
+      4.5 * median(points.map(p => Math.abs(p.d - off - rate * p.x))));
+    const keep = points.filter(p => Math.abs(p.d - off - rate * p.x) <= cutoff);
+    if (keep.length < Math.max(8, 0.65 * points.length) ||
+        keep[keep.length - 1].x - keep[0].x < Math.max(20000 - EPS, 0.65 * span)) return constant;
+    const mx = keep.reduce((acc, p) => acc + p.x, 0) / keep.length;
+    const md = keep.reduce((acc, p) => acc + p.d, 0) / keep.length;
+    let xx = 0, xd = 0;
+    for (const p of keep) {
+      xx += (p.x - mx) ** 2;
+      xd += (p.x - mx) * (p.d - md);
+    }
+    if (!xx) return constant;
+    rate = xd / xx;
+    off = md - rate * mx;
+    const affineError = median(keep.map(p => Math.abs(p.d - off - rate * p.x)));
+    const constantError = median(keep.map(p => Math.abs(p.d - base)));
+    if (affineError >= 0.85 * constantError ||
+        Math.abs(rate) * span < Math.max(0.5, affineError * 12 / Math.sqrt(keep.length))) return constant;
+    return Math.abs(rate) <= MAX_RATE + 1e-12 ? {off, rate} : {...constant, unstable: true};
+  }
+
+  // Search a bounded sample of same-code time differences. Matching neighbouring
+  // codes and irregular intervals increase a vote; unique codes get their own
+  // candidate. Check alternate peaks instead of relying on the first trigger.
+  function proposals(a, b, indices, limit, tol) {
+    const span = a.x[a.x.length - 1], by = b.value;
+    const width = Math.max(2, Math.min(25, tol), (limit + MAX_RATE * span) / 30000);
+    const bins = [new Map(), new Map(), new Map()], anchors = [], seeds = [];
+    function vote(map, x, d, weight) {
+      const id = Math.round(d / width);
+      let bin = map.get(id);
+      if (!bin) {
+        bin = {sx: 0, sd: 0, w: 0};
+        map.set(id, bin);
+      }
+      bin.sx += x * weight;
+      bin.sd += d * weight;
+      bin.w += weight;
+    }
+    function add(off, rate) {
+      if (Math.abs(off) <= limit + EPS && Math.abs(rate) <= MAX_RATE + 1e-12)
+        seeds.push({off, rate});
+    }
+    function neighbor(i, j, step) {
+      const k = i + step, l = j + step;
+      if (!a.log[k] || !b.log[l] || a.log[k].code !== b.log[l].code) return 0;
+      const dx = a.x[k] - a.x[i], dy = b.x[l] - b.x[j];
+      return Math.abs(dx - dy) <= Math.max(4, Math.min(30, 1.5 * tol)) + MAX_RATE * Math.abs(dx) ? 1 : 0;
+    }
+    let total = 0;
+    const slices = [];
+    for (const i of indices) {
+      const x = a.x[i], code = a.log[i].code, js = b.codes.get(code);
+      if (!js) continue;
+      const halo = limit + MAX_RATE * x + EPS;
+      const lo = lower(js, x - halo, by), hi = lower(js, x + halo, by);
+      if (hi <= lo) continue;
+      if (js.length === 1 && a.codes.get(code).length === 1)
+        anchors.push({x, d: b.x[js[0]] - x});
+      total += hi - lo;
+      slices.push({i, js, lo, hi});
+    }
+    const work = sample(slices, Math.max(48, Math.floor(900000 * slices.length / Math.max(1, total))));
+    const local = [];
+    for (const {i, js, lo, hi} of work) {
+      const x = a.x[i];
+      let unique = null, count = 0;
+      for (let ix = lo; ix < hi; ix++) {
+        const j = js[ix], d = b.x[j] - x;
+        const q = neighbor(i, j, -1) + neighbor(i, j, 1);
+        if (q === 2) { unique = d; count++; }
+        const weight = q === 2 ? 12 : q === 1 ? 4 : 1;
+        vote(bins[0], x, d, weight);
+        if (x <= span / 4) vote(bins[1], x, d, weight);
+        if (x >= 3 * span / 4) vote(bins[2], x, d, weight);
+      }
+      if (count === 1) local.push({x, d: unique});
+    }
+    for (const pts of [anchors, local]) {
+      const m = fit(pts, tol);
+      if (m) add(m.off, m.rate);
+      if (pts.length >= 2) {
+        const p = pts[0], q = pts[pts.length - 1];
+        if (q.x - p.x >= 20000) {
+          const rate = (q.d - p.d) / (q.x - p.x);
+          add(p.d - rate * p.x, rate);
+        }
+      }
+    }
+    const peaks = bins.map((map, k) => Array.from(map.values())
+      .sort((u, v) => v.w - u.w).slice(0, k ? 8 : 20)
+      .map(p => ({x: p.sx / p.w, d: p.sd / p.w})));
+    for (const p of peaks[0]) add(p.d, 0);
+    for (const p of peaks[1]) {
+      for (const q of peaks[2]) {
+        if (q.x - p.x < 20000) continue;
+        const rate = (q.d - p.d) / (q.x - p.x);
+        add(p.d - p.x * rate, rate);
+      }
+    }
+    if (slices.length) add(0, 0);
+    return seeds;
+  }
+
+  function weight(residual, scale) {
+    return 0.3 + 0.7 / (1 + (residual / scale) ** 2);
+  }
+  function evaluate(a, b, indices, model, gate, scale) {
+    const points = [];
+    let score = 0, last = -1, overlap = 0;
+    for (const i of indices) {
+      const x = a.x[i], y = x + model.off + model.rate * x;
+      if (y >= b.x[0] - gate && y <= b.x[b.x.length - 1] + gate) overlap++;
+      const js = b.codes.get(a.log[i].code);
+      if (!js) continue;
+      const k = lower(js, y, b.value);
+      let j = js[k];
+      if (k && js[k - 1] > last && (j === undefined || y - b.x[js[k - 1]] <= b.x[j] - y))
+        j = js[k - 1];
+      if (j === undefined || j <= last || Math.abs(b.x[j] - y) > gate + EPS) continue;
+      last = j;
+      points.push({i, j, x, d: b.x[j] - x});
+      score += weight(b.x[j] - y, scale);
+    }
+    return {model, points, score, overlap};
+  }
+  // An exactly repeating source cannot identify absolute cycle numbers,
+  // even if the other source happened to miss some of its pulses. Inspect
+  // a bounded set of periods; the alternate-peak check below also handles
+  // non-exact repetitions and sparse damage on both sides.
+  function repeating(src, model, limit, tol, ratio) {
+    const n = src.x.length;
+    const dx = Math.max(0.25, Math.min(2, tol / 4));
+    const group = src.codes.get(src.log[0].code);
+    for (let k = 1; k < Math.min(group.length, 129); k++) {
+      const step = group[k];
+      if (step > n / 2 || n - step < 3) break;
+      const period = src.x[step] - src.x[0];
+      if (period <= EPS) continue;
+      if (period * ratio > limit + Math.abs(model.off) + EPS) break;
+      let i = 0;
+      while (i + step < n && src.log[i].code === src.log[i + step].code &&
+             Math.abs(src.x[i + step] - src.x[i] - period) <= dx + EPS) i++;
+      if (i + step === n) return true;
+    }
+    return false;
+  }
+  function synchronize(a, b, limit, tol, gate, scale) {
+    const all = a.x.map((_, i) => i);
+    const rare = all.filter(i => a.codes.get(a.log[i].code).length === 1);
+    const indices = Array.from(new Set([...sample(all, 768), ...sample(rare, 192)])).sort((i, j) => i - j);
+    const seeds = proposals(a, b, indices, limit, tol), candidates = [], seen = new Set();
+    const span = a.x[a.x.length - 1];
+    for (const m of seeds) {
+      const key = [m.off, m.off + m.rate * span].map(t => Math.round(t * 20)).join('/');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const initial = evaluate(a, b, indices, m, gate, scale);
+      const model = fit(initial.points, tol);
+      if (!model || Math.abs(model.off) > limit + EPS) continue;
+      candidates.push(evaluate(a, b, indices, model, gate, scale));
+    }
+    candidates.sort((a, b) => b.score - a.score);
+    const best = candidates[0];
+    if (!best || !best.points.length) return {};
+    if (repeating(a, best.model, limit, tol, 1 + best.model.rate) ||
+        repeating(b, best.model, limit, tol, 1)) return {competing: true};
+    const pairs = new Map(best.points.map(p => [p.i, p.j]));
+    for (const alt of candidates.slice(1)) {
+      if (alt.score < best.score * 0.55) break;
+      const shared = alt.points.filter(p => pairs.get(p.i) === p.j).length;
+      if (shared > 0.8 * best.points.length) continue;
+      const close = best.score - alt.score <= Math.max(1.05, best.score * 0.035);
+      // Periodic trains can differ only by truncation at the edges. A slightly
+      // larger overlap is insufficient evidence for one absolute cycle index.
+      const periodic = alt.points.length >= 3 &&
+        (alt.points.length + 0.5) / alt.overlap >= 0.94 * best.points.length / best.overlap &&
+        (alt.score + 0.5) / alt.overlap >= 0.97 * best.score / best.overlap;
+      if (close || periodic) return {competing: true};
+    }
+    return {model: best.model};
+  }
+
+  // Sparse weighted sequence alignment. Each possible edge joins two equal
+  // codes inside the time gate. A prefix maximum indexed by B finds the best
+  // strictly increasing chain. The reverse pass identifies near-tied chains.
+  function align(a, b, m, gate, scale, checkTies) {
+    const edges = [], n = b.x.length;
+    for (let i = 0; i < a.x.length; i++) {
+      const js = b.codes.get(a.log[i].code);
+      if (!js) continue;
+      const x = a.x[i], y = x + m.off + m.rate * x;
+      for (let k = lower(js, y - gate - EPS, b.value); k < js.length && b.x[js[k]] <= y + gate + EPS; k++) {
+        if (edges.length >= EDGE_CAP) return null;
+        const j = js[k];
+        edges.push({i, j, x, d: b.x[j] - x, w: weight(b.x[j] - y, scale), pred: -1, f: 0, r: 0});
+      }
+    }
+    if (!edges.length) return {points: [], ambA: new Set(), ambB: new Set()};
+    const tree = new Int32Array(n + 1);
+    function sweep(reverse) {
+      tree.fill(-1);
+      const step = reverse ? -1 : 1;
+      const field = reverse ? 'r' : 'f';
+      const key = reverse ? e => n - e.j : e => e.j + 1;
+      function best(k) {
+        let id = -1;
+        for (; k > 0; k -= k & -k) {
+          const t = tree[k];
+          if (t !== -1 && (id === -1 || edges[t][field] > edges[id][field])) id = t;
+        }
+        return id;
+      }
+      let start = reverse ? edges.length - 1 : 0;
+      while (edges[start]) {
+        let end = start;
+        while (edges[end] && edges[end].i === edges[start].i) {
+          const e = edges[end], pred = best(key(e) - 1);
+          if (!reverse) e.pred = pred;
+          e[field] = e.w + (pred < 0 ? 0 : edges[pred][field]);
+          end += step;
+        }
+        for (let id = start; id !== end; id += step) {
+          for (let k = key(edges[id]); k <= n; k += k & -k) {
+            if (tree[k] < 0 || edges[tree[k]][field] < edges[id][field]) tree[k] = id;
+          }
+        }
+        start = end;
+      }
+      return best(n);
+    }
+    const end = sweep(false), points = [], ambA = new Set(), ambB = new Set();
+    for (let k = end; k >= 0; k = edges[k].pred) {
+      points.push(edges[k]);
+      edges[k].chosen = true;
+    }
+    points.reverse();
+    if (checkTies) {
+      sweep(true);
+      const optimum = edges[end].f;
+      const conflict = new Int32Array(points.length + 1);
+      for (const e of edges) {
+        if (e.chosen || optimum - (e.f + e.r - e.w) > 0.1 + EPS) continue;
+        ambA.add(e.i); ambB.add(e.j);
+        // Flag all selected edges displaced by this alternative, including
+        // crossings when simultaneous distinct events arrive out of order.
+        const from = Math.min(lower(points, e.i, p => p.i), lower(points, e.j, p => p.j));
+        const to = Math.max(lower(points, e.i + 1, p => p.i), lower(points, e.j + 1, p => p.j));
+        conflict[from]++; conflict[to]--;
+      }
+      let active = 0;
+      points.forEach((p, k) => {
+        active += conflict[k];
+        if (active) { ambA.add(p.i); ambB.add(p.j); }
+      });
+      // File order cannot distinguish simultaneous, identical markers, even
+      // if both sources happened to repeat them the same number of times.
+      function repeated(src, ambiguous, key) {
+        const paired = new Set(points.map(p => p[key]));
+        for (const group of src.codes.values()) {
+          for (let k = 0; k < group.length;) {
+            let end = k + 1, found = paired.has(group[k]);
+            while (end < group.length && src.x[group[end]] === src.x[group[k]]) {
+              if (paired.has(group[end])) found = true;
+              end++;
+            }
+            if (found && end - k > 1) for (let j = k; j < end; j++) ambiguous.add(group[j]);
+            k = end;
+          }
+        }
+      }
+      repeated(a, ambA, 'i'); repeated(b, ambB, 'j');
+      for (const p of points) {
+        if (ambA.has(p.i) || ambB.has(p.j)) { ambA.add(p.i); ambB.add(p.j); }
+      }
+    }
+    return {points, ambA, ambB};
+  }
+
+  function unstable(points, m, tol) {
+    if (m.unstable) return true;
+    const r = points.map(p => p.d - m.off - p.x * m.rate);
+    const central = r.filter(v => Math.abs(v) <= Math.max(10, 2 * tol)).length;
+    if (central < 3 || central < 0.65 * r.length) return true;
+    if (points.length < 8) return false;
+    const diffs = r.slice(1).map((v, i) => Math.abs(v - r[i]));
+    const noise = median(diffs);
+    const jump = Math.max(2, tol, 7 * noise);
+    // Sustained steps are not drift. Compare local medians, not single spikes.
+    const h = Math.min(16, Math.max(3, Math.floor(points.length / 12)));
+    for (let k = h; k <= r.length - h; k++) {
+      if (Math.abs(r[k] - r[k - 1]) < jump / 2) continue;
+      if (Math.abs(median(r.slice(k, k + h)) - median(r.slice(k - h, k))) > jump + EPS)
+        return true;
+    }
+    return false;
+  }
+
+  // If a clock step exceeds the pairing gate, it can disappear completely
+  // from the matched residuals. Look for a displaced, internally consistent
+  // sequence of identical codes in the gaps between consecutive matches.
+  function displacedBlock(a, b, points, m, gate, tol) {
+    const minimum = Math.max(3, Math.min(8, Math.ceil(0.02 * points.length)));
+    let firstA = 0, firstB = 0;
+    for (let k = 0; k <= points.length; k++) {
+      const endA = k === points.length ? a.x.length : points[k].i;
+      const endB = k === points.length ? b.x.length : points[k].j;
+      if (Math.min(endA - firstA, endB - firstB) >= minimum) {
+        const slack = Math.max(2, Math.min(20, tol));
+        const change = endB - firstB - (endA - firstA);
+        for (const shift of new Set([0, 1, -1, change, change + 1, change - 1])) {
+          let count = 0, start = 0, initial = 0;
+          for (let i = firstA + Math.max(0, -shift), j = firstB + Math.max(0, shift);
+            i < endA && j < endB; i++, j++) {
+            const r = b.x[j] - a.x[i] * (1 + m.rate) - m.off;
+            if (a.log[i].code !== b.log[j].code || Math.abs(r) <= gate + EPS) {
+              count = 0;
+              continue;
+            }
+            if (!count || Math.abs(r - initial) > slack + MAX_RATE * (a.x[i] - start)) {
+              count = 0; start = a.x[i]; initial = r;
+            }
+            if (++count >= minimum && a.x[i] > start) return true;
+          }
+        }
+      }
+      firstA = endA + 1;
+      firstB = endB + 1;
+    }
+    return false;
+  }
+
+  function analyze(logA, logB, options = {}) {
+    const {toleranceMs: tol = 10, maxOffsetMs: limit = 30000, offsetMs: fixed = null} = options;
+    if (!Number.isFinite(tol) || tol < 0 || tol > 1000) throw new RangeError('toleranceMs');
+    if (!Number.isFinite(limit) || limit < 0 || limit > 3600000) throw new RangeError('maxOffsetMs');
+    const manual = fixed !== null;
+    if (manual && (!Number.isFinite(fixed) || Math.abs(fixed) > 86400000)) throw new RangeError('offsetMs');
+    const referenceSec = logA?.[0]?.t ?? 0;
+    const a = prepare(logA, referenceSec), b = prepare(logB, referenceSec);
+    const na = a.x.length, nb = b.x.length;
+    const gate = Math.max(150, Math.min(1000, 12 * tol), 1.5 * tol);
+    const scale = Math.max(2, Math.min(25, tol));
+    const warnings = [];
+    const blank = (i, j, status) => ({a: i, b: j, status, deltaMs: null, residualMs: null});
+    function unresolved(reason) {
+      if (!warnings.includes(reason)) warnings.push(reason);
+      const items = [];
+      for (let i = 0; i < na; i++)
+        items.push(blank(i, null, b.codes.has(a.log[i].code) ? 'ambiguous' : 'missing'));
+      for (let j = 0; j < nb; j++)
+        items.push(blank(null, j, a.codes.has(b.log[j].code) ? 'ambiguous' : 'extra'));
+      return {items, referenceSec, offsetMs: fixed, driftPpm: null, confidence: 'low',
+        warnings, method: manual ? 'manual' : 'unresolved', windowMs: gate};
+    }
+    if (!na || !nb) return unresolved('no_pairs');
+    // One floating-point rounding interval per timestamp. Unix timestamps
+    // in seconds may lose fractions of a microsecond before subtraction.
+    const precision = Number.EPSILON * 1000 * (
+      Math.max(Math.abs(logA[0].t), Math.abs(logA[na - 1].t)) +
+      Math.max(Math.abs(logB[0].t), Math.abs(logB[nb - 1].t)));
+    let m = {off: fixed, rate: 0};
+    if (!manual) {
+      const search = synchronize(a, b, limit + precision, tol, gate + precision, scale);
+      if (search.competing) return unresolved('competing_offsets');
+      if (!search.model) return unresolved('no_pairs');
+      m = search.model;
+      const initial = align(a, b, m, gate + precision, scale, true);
+      if (!initial) return unresolved('dense_events');
+      if (!initial.points.length) return unresolved('no_pairs');
+      m = fit(initial.points.filter(p => !initial.ambA.has(p.i) && !initial.ambB.has(p.j)), tol);
+      if (!m) return unresolved('local_ambiguity');
+      if (Math.abs(m.off) > limit + precision + EPS) return unresolved('offset_limit');
+      m.off = Math.min(limit, Math.max(-limit, m.off));
+    }
+    const result = align(a, b, m, gate + precision, scale, true);
+    if (!result) return unresolved('dense_events');
+    const {points, ambA, ambB} = result;
+    if (!points.length) return unresolved('no_pairs');
+    if (ambA.size || ambB.size) warnings.push('local_ambiguity');
+    const safe = points.filter(p => !ambA.has(p.i) && !ambB.has(p.j));
+    const coverage = safe.length / Math.max(na, nb);
+    if (!manual) {
+      if (safe.length < 3 || new Set(safe.map(p => p.x)).size < 3 ||
+          new Set(safe.map(p => b.x[p.j])).size < 3) return unresolved('few_pairs');
+      if (coverage < 0.5) return unresolved('low_overlap');
+      if (unstable(safe, m, tol) || displacedBlock(a, b, points, m, gate, tol))
+        return unresolved('unstable_timing');
+      if (Math.abs(m.off) >= limit - Math.min(tol, 0.05 * limit)) warnings.push('offset_limit');
+      if (!m.rate) warnings.push('drift_unavailable');
+    } else if (!safe.length) return unresolved('local_ambiguity');
+    if (coverage < 0.75) warnings.push('low_overlap');
+    if (safe.length < 8) warnings.push('few_pairs');
+
+    const items = [];
+    let i = 0, j = 0;
+    function unmatched(stopI, stopJ) {
+      while (i < stopI || j < stopJ) {
+        if (j === stopJ || (i < stopI && a.x[i] * (1 + m.rate) + m.off <= b.x[j])) {
+          items.push(blank(i, null, ambA.has(i) ? 'ambiguous' : 'missing'));
+          i++;
+        } else {
+          items.push(blank(null, j, ambB.has(j) ? 'ambiguous' : 'extra'));
+          j++;
+        }
+      }
+    }
+    for (const p of safe) {
+      unmatched(p.i, p.j);
+      const deltaMs = (b.log[j].t - a.log[i].t) * 1000;
+      const residualMs = deltaMs - m.off - p.x * m.rate;
+      const uncertainty = Number.EPSILON * 1000 * (Math.abs(logA[i].t) + Math.abs(logB[j].t));
+      items.push({a: i, b: j, status: Math.abs(residualMs) <= tol + EPS + uncertainty ? 'ok' : 'late',
+        deltaMs, residualMs});
+      i++; j++;
+    }
+    unmatched(na, nb);
+    const high = !manual && safe.length >= 12 && coverage >= 0.85 &&
+      !warnings.some(w => w === 'local_ambiguity' || w === 'offset_limit') &&
+      items.filter(v => v.status === 'ok').length >= 0.8 * safe.length;
+    return {items, referenceSec, offsetMs: m.off, driftPpm: m.rate ? m.rate * 1e6 : null,
+      confidence: high ? 'high' : 'medium', warnings,
+      method: manual ? 'manual' : m.rate ? 'affine' : 'constant', windowMs: gate};
+  }
+  host.MarkerCore = {analyze};
+})(globalThis);
+
+;
+/* Entirely synthetic, deterministic oddball event logs. No EEG waveform or participant data. */
+(function (host) {
+  'use strict';
+
+  function sequence(seed) {
+    let state = seed >>> 0;
+    return (n) => {
+      state ^= state << 13;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      return (state >>> 0) % n;
+    };
+  }
+
+  const interval = sequence(403079);
+  const shuffle = sequence(987815);
+  const noise = sequence(791243);
+  const rate = 1000;
+  const baseMs = 180;
+  const driftPpm = 80;
+  const missingTrial = 37;
+  const extraAfterTrial = 54;
+  const delayedTrial = 68;
+  const delayMs = 44;
+  const anchors = new Map([[1, 71], [26, 72], [51, 73], [76, 74], [100, 75]]);
+  const codes = [...Array(69).fill(11), ...Array(16).fill(12), ...Array(10).fill(13)];
+  for (let i = codes.length - 1; i > 0; i--) {
+    const j = shuffle(i + 1);
+    [codes[i], codes[j]] = [codes[j], codes[i]];
+  }
+
+  const log = ['onset\tvalue'];
+  const markers = [
+    'Brain Vision Data Exchange Marker File, Version 1.0',
+    '; Synthetic oddball markers only. No EEG waveform is supplied.',
+    '',
+    '[Common Infos]',
+    'Codepage=UTF-8',
+    'DataFile=synthetic-oddball.eeg',
+    '',
+    '[Marker Infos]',
+    '; Positions are one-based. Sampling frequency is 1000 Hz.',
+    'Mk1=New Segment,,1,1,0,20000101000000000000',
+  ];
+  const truth = {
+    synthetic: true, rateHz: rate, toleranceMs: 10, referenceSec: 0,
+    offsetMs: baseMs, driftPpm, jitterBoundMs: 0.5, sampleStepMs: 1,
+    stimulusCount: 100, recordedStimulusCount: 100,
+    expected: {ok: 98, late: 1, missing: 1, extra: 1, ambiguous: 0},
+    // Both file rows and trial numbers are one-based. Input array indices are zero-based.
+    anomalies: [],
+  };
+
+  let onsetMs = 1000;
+  let recorded = 0;
+  function record(code, timeMs, lateMs = 0) {
+    const jitterUs = noise(1001) - 500;
+    const position = 1 + Math.round(timeMs + baseMs + timeMs * driftPpm / 1e6 + lateMs + jitterUs / 1000);
+    const b = recorded++;
+    markers.push('Mk' + (b + 2) + '=Stimulus,S' + String(code).padStart(3, ' ') + ',' + position + ',1,0');
+    return {b, bRow: markers.length, sample1: position, observedMs: position - 1};
+  }
+
+  for (let trial = 1; trial <= 100; trial++) {
+    const code = anchors.get(trial) || codes.pop();
+    log.push((onsetMs / 1000).toFixed(3) + '\t' + code);
+    const source = {a: trial - 1, aRow: log.length, trial, code: String(code), onsetMs};
+    if (trial === missingTrial) {
+      truth.anomalies.push({status: 'missing', ...source, b: null, bRow: null});
+    } else {
+      const marker = record(code, onsetMs, trial === delayedTrial ? delayMs : 0);
+      if (trial === delayedTrial) {
+        truth.anomalies.push({status: 'late', ...source, ...marker, injectedDelayMs: delayMs});
+      }
+    }
+    const gapMs = 800 + interval(601);
+    if (trial === extraAfterTrial) {
+      const marker = record(99, onsetMs + Math.floor(gapMs / 2));
+      truth.anomalies.push({status: 'extra', a: null, aRow: null, code: '99', ...marker});
+    }
+    onsetMs += gapMs;
+  }
+
+  const a = {filename: 'synthetic-oddball.tsv', text: log.join('\n') + '\n'};
+  const b = {filename: 'synthetic-oddball.vmrk', text: markers.join('\r\n') + '\r\n'};
+  host.MarkerDemo = {a, b, rate, truth};
+})(globalThis);
+
+;
+/* Marker Check · offline timing plot. The upper rail never assigns a residual to an unpaired event. */
+(function (host) {
+  'use strict';
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const color = {ok: '#078675', late: '#c45221', missing: '#b74056', extra: '#6554bf', ambiguous: '#936315'};
+  const tint = {late: '#fff0e5', missing: '#ffedf0', extra: '#f0edff', ambiguous: '#fff4ce'};
+  const ink = '#516776', grid = '#dbe6e6', mint = '#e3f5f1';
+  const sans = 'system-ui, -apple-system, "Segoe UI", "PingFang SC", sans-serif';
+  const mono = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
+  const finite = Number.isFinite;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const pos = n => Math.round(n * 100) / 100;
+  const number = (v, dp = 3, sign = false) => {
+    if (!finite(v)) return '—';
+    if (v === 0) return '0';
+    const n = Math.abs(v);
+    const text = n >= 1e8 || n < 10 ** -dp ? n.toExponential(2) : String(+n.toFixed(dp));
+    return (v < 0 ? '−' : sign ? '+' : '') + text;
+  };
+  const niceStep = target => {
+    const base = 10 ** Math.floor(Math.log10(target));
+    return ([1, 2, 2.5, 5, 10].find(n => n * base >= target * .999999) || 10) * base;
+  };
+  function svg(parent, tag, attrs, text) {
+    const node = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (text !== undefined) node.textContent = text;
+    parent.appendChild(node);
+    return node;
+  }
+  function html(parent, css, text) {
+    const div = document.createElement('div');
+    div.style.cssText = css;
+    if (text !== undefined) div.textContent = text;
+    parent.appendChild(div);
+    return div;
+  }
+
+  function draw(el, options) {
+    const {items, a, b, toleranceMs, offsetMs, referenceSec, driftPpm, english, onChoose} = options;
+    const tr = (zh, en) => english ? en : zh;
+    const names = {ok: tr('容差内', 'In tolerance'), late: tr('残差超限', 'Outside tolerance'),
+      missing: tr('仅 A', 'A only'), extra: tr('仅 B', 'B only'), ambiguous: tr('待确认', 'Ambiguous')};
+    el.replaceChildren();
+    const wrap = html(el, 'position:relative;width:100%;min-width:0;line-height:1.3;break-inside:avoid;');
+    // beforeprint can still report the desktop viewport. Use a stable A4 content width.
+    const w = options.printing ? 670 : Math.max(240, Math.round(wrap.getBoundingClientRect().width || el.clientWidth || 720));
+    const h = 248, small = w < 455;
+    const root = svg(wrap, 'svg', {viewBox: '0 0 ' + w + ' ' + h, width: w, height: h,
+      style: 'display:block;width:100%;height:auto;font-family:' + sans + ';user-select:none;outline-offset:2px;'});
+    const text = (x, y, label, attrs = {}) => svg(root, 'text', {
+      x, y, fill: ink, 'font-size': 11, 'font-weight': 500, ...attrs
+    }, label);
+    const line = (x1, y1, x2, y2, attrs = {}) => svg(root, 'line', {x1, y1, x2, y2, stroke: grid, ...attrs});
+    const circ = (cx, cy, r, fill, attrs = {}) => svg(root, 'circle', {cx, cy, r, fill, ...attrs});
+    const rect = (x, y, width, height, fill, rx = 0) => svg(root, 'rect', {x, y, width, height, fill, rx});
+    const tol = finite(toleranceMs) && toleranceMs >= 0 ? toleranceMs : 0;
+    const ref = finite(referenceSec) ? referenceSec : 0;
+    const scale = 1 + (finite(driftPpm) ? driftPpm : 0) / 1e6;
+    const canMap = finite(offsetMs) && scale > 0 && (scale === 1 || finite(referenceSec));
+    const all = [], flags = [], matched = [], normal = [], late = [];
+    let omitted = 0;
+    items.forEach((item, index) => {
+      const A = item.a == null ? null : a[item.a], B = item.b == null ? null : b[item.b];
+      const t = A ? A.t : canMap && B ? ref + (B.t - ref - offsetMs / 1000) / scale : NaN;
+      if (!finite(t)) { omitted++; return; }
+      const pair = A && B && finite(item.residualMs) && ['ok', 'late'].includes(item.status);
+      const status = pair || ['missing', 'extra'].includes(item.status) ? item.status : 'ambiguous';
+      const p = {index, A, B, item, t, status, value: pair ? item.residualMs : null};
+      all.push(p);
+      if (pair) { matched.push(p); (status === 'ok' ? normal : late).push(p); }
+      else flags.push(p);
+    });
+    if (!matched.length) {
+      root.setAttribute('role', 'img');
+      root.setAttribute('aria-label', tr('没有可绘制的配对残差', 'No paired residuals to plot'));
+      rect(0, 9, w, h - 18, '#f6f9f9', 10);
+      [0, 1].forEach(i => {
+        const y = 57 + i * 25;
+        line(w / 2 - 54, y, w / 2 + 54, y, {stroke: '#acc7c6', 'stroke-width': 1.5});
+        for (let k = -2; k <= 2; k++) circ(w / 2 + k * 21 + (i ? 5 : -5), y, 3, '#61898a');
+      });
+      text(w / 2, 127, tr('没有可绘制的配对残差', 'No paired residuals to plot'),
+        {'text-anchor': 'middle', 'font-size': 15, 'font-weight': 650, fill: '#263e50'});
+      text(w / 2, 154, tr('请在下表核对源行和事件码。', 'Check source rows and codes below.'), {'text-anchor': 'middle', 'font-size': 12});
+      text(w / 2, 187, 'A  ' + a.length + '    /    B  ' + b.length, {'text-anchor': 'middle', 'font-family': mono});
+      return;
+    }
+
+    all.sort((p, q) => p.t - q.t || p.index - q.index);
+    const first = all[0].t, last = all[all.length - 1].t;
+    const span = last - first < 1e-9 ? 1 : last - first;
+    // Relative ticks keep long clock timestamps legible and avoid subtracting two huge pixel values.
+    const origin = Math.abs(first) >= Math.max(1000, span * 10) || Math.abs(first) >= 100000
+      || Math.abs(first) > 1e3 * span ? (finite(a[0]?.t) ? a[0].t : first) : 0;
+    let minX = first - origin, maxX = last - origin;
+    if (last - first < 1e-9) { minX -= .5; maxX += .5; }
+    let lo = -tol, hi = tol;
+    for (const p of matched) { lo = Math.min(lo, p.value); hi = Math.max(hi, p.value); }
+    if (lo === hi) { lo = -1; hi = 1; }
+    const stepY = niceStep((hi - lo) / 6);
+    const minY = Math.floor(lo / stepY - .12) * stepY;
+    const maxY = Math.ceil(hi / stepY + .12) * stepY;
+    const yTicks = Array.from({length: 1 + Math.round((maxY - minY) / stepY)}, (_, i) => {
+      const value = minY + i * stepY;
+      return Math.abs(value) < stepY * 1e-7 ? 0 : value;
+    });
+    const left = Math.max(33, 10 + 7 * Math.max(...yTicks.map(v => number(v, 8).length)));
+    const right = w - (small ? 16 : 21);
+    const stepX = niceStep(span / Math.max(2, Math.floor((right - left) / (small ? 57 : 77))));
+    if (minX - Math.floor(minX / stepX) * stepX <= span * .13) minX = Math.floor(minX / stepX) * stepX;
+    if (Math.ceil(maxX / stepX) * stepX - maxX <= span * .13) maxX = Math.ceil(maxX / stepX) * stepX;
+    const top = flags.length >= 3 ? 52 : 38, bottom = 202;
+    const X = v => pos(left + (v - minX) / (maxX - minX) * (right - left));
+    const Y = v => pos(top + (maxY - v) / (maxY - minY) * (bottom - top));
+    all.forEach(p => { p.x = X(p.t - origin); p.y = p.value === null ? 15 : Y(p.value); });
+    rect(left, Y(tol), right - left, Y(-tol) - Y(tol), mint);
+    let prevEdge = -Infinity;
+    const startTick = Math.ceil(minX / stepX - 1e-8);
+    for (let i = 0; i < 100; i++) {
+      const v = (startTick + i) * stepX;
+      if (v > maxX + stepX * 1e-8) break;
+      const x = X(v), label = number(v, 8), half = label.length * 3.5;
+      const mid = clamp(x, half + 1, w - half - 1);
+      if (mid - half < prevEdge + 9) continue;
+      prevEdge = mid + half;
+      line(x, top, x, bottom, {'stroke-opacity': .7});
+      text(mid, bottom + 18, label, {'text-anchor': 'middle', 'font-family': mono});
+    }
+    for (const v of yTicks) {
+      const y = Y(v);
+      line(left, y, right, y, {stroke: v ? grid : '#8abdb6', 'stroke-opacity': v ? .95 : 1});
+      text(left - 8, y + 3.5, number(v, 8), {'text-anchor': 'end', 'font-family': mono});
+    }
+    if (tol > 0) for (const y of [Y(tol), Y(-tol)]) {
+      line(left, y, right, y, {stroke: '#78bcaf', 'stroke-dasharray': '4 4'});
+    }
+    text(left - 8, 19, 'ms', {'text-anchor': 'end', 'font-family': mono, 'font-weight': 600});
+    const tolerance = '±' + number(tol, 5) + ' ms';
+    const tolW = tolerance.length * 7 + 25;
+    const showTol = !small || flags.length === 0;
+    if (showTol) {
+      rect(right - tolW + 9, 10, 14, 9, mint, 2);
+      line(right - tolW + 9, 14.5, right - tolW + 23, 14.5, {stroke: '#62ae9f'});
+      text(right, 18.5, tolerance, {'text-anchor': 'end', 'font-family': mono, fill: '#247365'});
+    }
+
+    // Sparse unpaired events get individual callouts. Dense sets share a three-lane annotation rail.
+    const boxes = [];
+    const statuses = ['missing', 'extra', 'ambiguous'];
+    const labelWidth = p => (english ? names[p.status].length * 6.8 : names[p.status].length * 12) + 29;
+    const railEnd = right - (showTol ? tolW + 10 : 0);
+    const byTime = flags.slice().sort((p, q) => p.t - q.t);
+    const totalW = byTime.reduce((acc, p) => acc + labelWidth(p) + 5, 0);
+    const sparse = flags.length <= 3 && totalW <= railEnd - left + 5;
+    if (sparse) {
+      let cursor = left, remaining = totalW;
+      for (const p of byTime) {
+        const width = labelWidth(p);
+        const x = clamp(p.x - width / 2, cursor, railEnd - remaining + 5);
+        cursor = x + width + 5;
+        remaining -= width + 5;
+        const c = color[p.status], tip = clamp(p.x, x + 8, x + width - 8);
+        line(p.x, top - 4, p.x, bottom, {stroke: c, 'stroke-dasharray': '3 4', 'stroke-opacity': .46});
+        line(tip, 25, p.x, top - 4, {stroke: c, 'stroke-opacity': .7});
+        circ(p.x, top - 4, 2.5, c);
+        rect(x, 3, width, 23, tint[p.status], 6);
+        circ(x + 13, 14.5, 6, c);
+        text(x + 13, 18, p.status === 'missing' ? '−' : p.status === 'extra' ? '+' : '?',
+          {'font-size': 11, 'font-weight': 700, fill: 'white', 'text-anchor': 'middle'});
+        text(x + 23, 18.5, names[p.status], {fill: c, 'font-size': 11.5, 'font-weight': 650});
+        boxes.push({p, x, y: 3, w: width, h: 23});
+      }
+    } else {
+      const active = statuses.filter(s => byTime.some(p => p.status === s));
+      const labelWidth = Math.max(1, (railEnd - left) / active.length);
+      active.forEach((s, i) => {
+        const x = left + Math.min(english ? 75 : 64, labelWidth) * i;
+        const y = top - 4 - (active.length - 1 - i) * 6;
+        rect(x, 10, 6, 9, color[s], 2);
+        const short = {missing: 'A', extra: 'B', ambiguous: '?'};
+        text(x + 11, 18, labelWidth < 50 ? short[s] :
+          s === 'ambiguous' && labelWidth < 73 ? tr('待查', 'Check') : names[s], {fill: color[s]});
+        let path = '';
+        for (const p of byTime) if (p.status === s) {
+          p.y = y;
+          path += 'M' + p.x + ' ' + (y - 2.5) + 'v5';
+          if (byTime.length < 16) line(p.x, top, p.x, bottom, {stroke: color[s], 'stroke-dasharray': '3 4', 'stroke-opacity': .25});
+        }
+        svg(root, 'path', {d: path, stroke: color[s], 'stroke-width': 2.6});
+      });
+    }
+
+    // Per-pixel min/max preserves the envelope of dense ordinary points. All outliers stay in the SVG.
+    let visible = normal;
+    if (normal.length > 3 * (right - left)) {
+      const pixels = new Map();
+      for (const p of normal) {
+        const key = Math.round(p.x), mm = pixels.get(key);
+        if (!mm) pixels.set(key, [p, p]);
+        else if (p.value < mm[0].value) mm[0] = p;
+        else if (p.value > mm[1].value) mm[1] = p;
+      }
+      visible = Array.from(pixels.values()).flatMap(([p, q]) => p === q ? [p] : [p, q]);
+    }
+    const radius = clamp(.39 * (right - left) / Math.max(1, visible.length), 1.4, 3.1);
+    if (visible.length) {
+      svg(root, 'path', {d: visible.map(p => 'M' + p.x + ' ' + p.y + 'h.01').join(''),
+        stroke: color.ok, 'stroke-linecap': 'round', 'stroke-width': 2 * radius, fill: 'none'});
+    }
+    if (late.length) {
+      const r = late.length > 100 ? 3 : 5;
+      const d = late.map(p => 'M' + p.x + ' ' + pos(p.y - r) + 'l' + r + ' ' + r + ' -' + r + ' ' + r + ' -' + r + ' -' + r + 'Z').join('');
+      svg(root, 'path', {d, fill: color.late, stroke: 'white', 'stroke-width': late.length > 100 ? .3 : 1});
+      const extremes = late.slice().sort((p, q) => Math.abs(q.value) - Math.abs(p.value)).slice(0, small ? 1 : 3);
+      for (const p of extremes) {
+        const precision = Math.abs(+p.value.toFixed(2)) <= tol ? 7 : 2;
+        const label = number(p.value, precision, true) + ' ms', width = label.length * 7 + 15;
+        const y = clamp(p.y - 11, top - 5, bottom - 22);
+        for (const dir of [1, -1]) {
+          const x = dir === 1 ? p.x + 13 : p.x - 13 - width;
+          if (x < left || x + width > right) continue;
+          if (matched.some(q => q !== p && q.x >= x - 5 && q.x <= x + width + 5 && q.y > y - 4 && q.y < y + 26)) continue;
+          if (boxes.some(b => b.x < x + width && b.x + b.w > x && b.y < y + 22 && b.y + b.h > y)) continue;
+          line(p.x + dir * 5, p.y, p.x + dir * 14, y + 11, {stroke: '#dd9267'});
+          rect(x, y, width, 22, tint.late, 5);
+          text(x + width / 2, y + 15, label, {fill: color.late, 'text-anchor': 'middle', 'font-family': mono, 'font-weight': 650});
+          boxes.push({p, x, y, w: width, h: 22});
+          break;
+        }
+      }
+    }
+    const sampled = visible.length < normal.length;
+    const plotted = sampled ? new Set(visible) : null;
+    const footer = omitted ? tr(omitted + ' 条未映射', omitted + ' unmapped') :
+      sampled ? tr('正常点抽样 ', 'OK sample ') + visible.length + ' / ' + normal.length :
+      options.printing ? '' : small ? (flags.length ? tolerance : tr('点按标记', 'Select a mark')) :
+        tr('选择标记查看源行', 'Select a mark to inspect source rows');
+    const timeLabel = small && sampled && right - left < 218 ? (origin ? 'Δt A (s)' : 'A (s)') :
+      origin ? tr('相对 A 首事件 (s)', 'From first A (s)') : tr('A 日志时间 (s)', 'A time (s)');
+    text(left, 242, timeLabel, {'font-size': small ? 10 : 11});
+    text(right, 242, footer, {'text-anchor': 'end', 'font-size': small ? 10 : 11});
+
+    // One keyboard stop per chart, not per event. The data index always refers to the unsorted input.
+    root.setAttribute('role', 'group');
+    root.setAttribute('tabindex', '0');
+    root.setAttribute('aria-label', tr('时间残差图。左右键查看标记，上下键查看异常，回车定位源行。',
+      'Timing residuals. Left and right browse events, up and down browse flags, Enter opens a row.'));
+    const ring = circ(0, 0, 7.5, 'none', {class: 'no-print', stroke: color.ok, 'stroke-width': 1.6, visibility: 'hidden', 'pointer-events': 'none'});
+    const tip = html(wrap, 'display:none;position:absolute;pointer-events:none;z-index:2;box-sizing:border-box;max-width:95%;' +
+      'background:#142e3d;color:#f5ffff;border-radius:9px;padding:10px 12px;font:12px/1.65 ' + sans +
+      ';font-variant-numeric:tabular-nums;box-shadow:0 5px 20px #0b26372e;overflow-wrap:anywhere;');
+    tip.className = 'no-print';
+    tip.setAttribute('role', 'status');
+    let current = null;
+    function hide() {
+      current = null;
+      tip.style.display = 'none';
+      ring.setAttribute('visibility', 'hidden');
+    }
+    function inspect(p) {
+      if (!p) { hide(); return; }
+      if (current === p) return;
+      current = p;
+      for (const [k, v] of Object.entries({cx: p.x, cy: p.value === null && sparse ? top - 4 : p.y,
+        stroke: color[p.status], visibility: 'visible'})) ring.setAttribute(k, v);
+      tip.replaceChildren();
+      html(tip, 'font-weight:700;color:#fff;margin-bottom:3px;', names[p.status] +
+        (p.value == null ? '' : '  ·  ' + number(p.value, 7, true) + ' ms'));
+      for (const [side, ev] of [['A', p.A], ['B', p.B]]) if (ev) {
+        const code = String(ev.rawCode ?? ev.code).replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, '');
+        const summary = side + tr(' 第 ' + ev.row + ' 行', ' row ' + ev.row) + '   ·   ' + String(ev.t) + ' s';
+        html(tip, 'color:#eff8fc;white-space:pre-wrap;', summary);
+        html(tip, 'color:#bcd4d9;font:11px/1.5 ' + mono + ';white-space:pre-wrap;unicode-bidi:isolate;',
+          tr('码 ', 'Code ') + (code.length > 30 ? code.slice(0, 29) + '…' : code));
+      }
+      if (finite(p.item.deltaMs)) html(tip, 'margin-top:3px;color:#bcd4d9;', 'B − A  ' + number(p.item.deltaMs, 7, true) + ' ms');
+      tip.style.display = 'block';
+      const x = p.x * wrap.clientWidth / w, y = p.y * wrap.clientHeight / h;
+      const tw = tip.offsetWidth, th = tip.offsetHeight;
+      tip.style.left = clamp(x + tw + 16 < wrap.clientWidth ? x + 14 : x - tw - 14, 0, wrap.clientWidth - tw) + 'px';
+      tip.style.top = clamp(y - th * .5, 0, wrap.clientHeight - th) + 'px';
+    }
+    function hit(event) {
+      const r = root.getBoundingClientRect();
+      const x = (event.clientX - r.left) / r.width * w, y = (event.clientY - r.top) / r.height * h;
+      for (const box of boxes) if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) return box.p;
+      let best = null, score = event.pointerType === 'touch' ? 20 ** 2 : 12 ** 2;
+      let lo = 0, hi = all.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (all[mid].x < x - 20) lo = mid + 1;
+        else hi = mid;
+      }
+      for (let i = lo; i < all.length && all[i].x <= x + 20; i++) {
+        const p = all[i];
+        if (plotted && p.status === 'ok' && !plotted.has(p)) continue;
+        const dx = p.x - x;
+        const dy = p.value === null && sparse ? top - 4 - y : p.y - y;
+        const d = p.value === null && flags.length < 16 && y >= top && y <= bottom && Math.abs(dx) < 3
+          ? dx * dx + 9 : dx * dx + dy * dy;
+        if (d < score || d === score && p.status !== 'ok') { best = p; score = d; }
+      }
+      return best;
+    }
+    function choose(p) { if (p && typeof onChoose === 'function') { hide(); onChoose(p.index); } }
+    root.addEventListener('pointermove', e => {
+      if (e.pointerType === 'touch') return;
+      const p = hit(e);
+      root.style.cursor = p ? 'pointer' : 'default';
+      inspect(p);
+    });
+    root.addEventListener('pointerleave', hide);
+    root.addEventListener('click', e => choose(hit(e)));
+    root.addEventListener('focus', () => { if (root.matches(':focus-visible')) inspect(all.find(p => p.status !== 'ok') || all[0]); });
+    root.addEventListener('blur', hide);
+    root.addEventListener('keydown', e => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const i = current ? all.indexOf(current) : -1;
+      const n = all.length;
+      switch (e.key) {
+        case 'ArrowRight': inspect(all[(i + 1) % n]); break;
+        case 'ArrowLeft': inspect(all[i <= 0 ? n - 1 : i - 1]); break;
+        case 'ArrowDown': case 'ArrowUp': {
+          const step = e.key === 'ArrowUp' ? -1 : 1;
+          for (let j = 1; j <= n; j++) {
+            const p = all[((i < 0 && step < 0 ? 0 : i) + step * j + n) % n];
+            if (p.status !== 'ok') { inspect(p); break; }
+          }
+          break;
+        }
+        case 'Home': inspect(all[0]); break;
+        case 'End': inspect(all[n - 1]); break;
+        case 'Enter': case ' ': choose(current); break;
+        case 'Escape': hide(); break;
+        default: return;
+      }
+      e.preventDefault();
+    });
+  }
+  host.MarkerChart = {draw};
+})(globalThis);
+
+;
+(function(){
+'use strict';
+const $=x=>document.getElementById(x);
+const tx=(zh,en)=>english?en:zh;
+const sides=['A','B'];
+const app=$('app');
+let english=(new URLSearchParams(location.search).get('lang')||location.hash.slice(1))==='en',result=null,view='setup',filter='issues',page=0,selected=-1;
+let draft={A:null,B:null},errors={},pending={},serial=0;
+let conf={tol:'10',mode:'auto',max:'30000',fixed:'0'};
+const number=(v,d=2,signed=false)=>Number.isFinite(v)?(signed&&v>0?'+':'')+v.toFixed(d).replace(/^-0(\.0+)?$/,'0$1'):'—';
+const esc=value=>String(value??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+const statusText=s=>({
+ ok:tx('容差内','In tolerance'),missing:tx('仅刺激端','A only'),extra:tx('仅采集端','B only'),late:tx('残差超限','Out of tolerance'),ambiguous:tx('配对不确定','Uncertain')
+})[s];
+const methodText=s=>({affine:tx('线性漂移拟合','Linear drift fit'),constant:tx('固定偏移拟合','Offset fit'),manual:tx('手动固定偏移','Fixed by user'),unresolved:tx('未建立时间映射','No reliable fit')})[s];
+const confidenceText=s=>({high:tx('较强','Strong'),medium:tx('有限','Moderate'),low:tx('不足','Insufficient')})[s];
+const unitText=s=>({s:tx('秒','Seconds'),ms:tx('毫秒','Milliseconds'),sample0:tx('采样点，0 起算','Samples, zero-based'),sample1:tx('采样点，1 起算','Samples, one-based')})[s];
+const icon=name=>{
+ const paths={
+ lock:'M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3',
+ upload:'M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5',
+ print:'M7 8V3h10v5M7 17H3V8h18v9h-4m-10-4h10v8H7zM17 10.5h1',
+ save:'M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5',
+ next:'m9 5 7 7-7 7',back:'m15 5-7 7 7 7',
+ ok:'M21 12a9 9 0 1 1-4-7.5M8 11l4 4 9-10',
+ flag:'M12 2 2 20h20L12 2ZM12 9v4m0 3v.5',
+ time:'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9ZM12 7v5l3 2',
+ trend:'M3 17 9 11l4 4 8-9m-6 0h6v6',
+ tune:'M3 7h8m4 0h6M3 17h3m4 0h11M11 5h4v4h-4zM6 15h4v4H6z',
+ x:'M6 6l12 12M18 6 6 18',info:'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9ZM12 11v5m0-9v.2',
+ check:'m5 13 4 4L19 6'
+ };
+ return `<svg aria-hidden="true" class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]||''}"/></svg>`;
+};
+const mark='<svg viewBox="0 0 36 36" class="mark" aria-hidden="true"><rect width="36" height="36" fill="#086e64" rx="10"/><path d="M5 18h5l3-9 5 18 4-14 3 5h6" fill="none" stroke="#e5fff9" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/><circle cx="30" cy="18" r="2.1" fill="#a0f4d9"/></svg>';
+const btn=(id,text,ic='',cls='')=>`<button type="button" class="btn ${cls}" id="${id}">${ic?icon(ic):''}${text}</button>`;
+const plain=(id,text)=>`<button type="button" class="plain" id="${id}">${text}</button>`;
+const header=()=>`<header class="site-head"><div class="wrap spread"><div class="wordmark">${mark}Marker Check</div><div class="head-actions"><span class="secure">${icon('lock')}${tx('文件仅在本机处理','Processed locally')}</span>${plain('help',tx('方法与限制','Methods'))}${btn('lang',tx('EN','中文'))}</div></div></header>`;
+const footer=()=>`<footer class="wrap spread"><span>Marker Check · v1.0 &nbsp; ${tx('用于科研数据核对，无需上传文件。','Local checks for research data. No upload required.')}</span><div class="inline">${plain('demo',tx('查看合成示例','Load demo'))}${plain('clear',tx('清空数据','Clear data'))}</div></footer>`;
+const methodDialog=()=>`<dialog id="method" class="dialog" aria-labelledby="methodTitle">
+<div class="spread"><h2 id="methodTitle">${tx('如何解读核对结果','How to read this report')}</h2><button class="btn mini" id="closeHelp" aria-label="${tx('关闭','Close')}">${icon('x')}</button></div>
+<h3>${tx('需要同一段实验的两份事件日志','Use logs from one continuous run')}</h3>
+<p>${tx('A 是刺激程序的事件，B 是采集系统的标记。选择同一类事件并核对时间单位、采样率和事件码。示例中的 10 ms 仅用于演示，实际容差应由实验协议决定。长时间中断、记录重启和多段数据需要分段核对。','A is the stimulus log and B is the recording log. Check event selection, units, sampling rate and code definitions. The demo uses 10 ms for illustration. Choose a tolerance appropriate to your protocol. Split at resets, breaks and restarts.')}</p>
+<h3>${tx('同码、保序、一对一','One-to-one, same code, in order')}</h3>
+<p>${tx('程序在给定的偏移范围内寻找一致的配对。自动模式估计 B 相对 A 的偏移，仅在证据足够时加入线性漂移。手动模式固定两端时间差。配对搜索窗比判定容差宽，所以仍能发现部分超限事件。窗口外的同码可能表现为两条单边记录。','The tool looks for consistent pairs in the selected offset range. Automatic mode estimates B relative to A and adds a linear drift term only when supported. Manual mode holds B minus A fixed. The association window is wider than the tolerance. An event outside that window may appear as two unmatched records.')}</p>
+<h3>${tx('时间差、残差和漂移','Difference, residual and drift')}</h3>
+<p>${tx('原差是 B 时间减 A 时间。残差等于原差减去该时刻的预期时间差，正值表示 B 相对拟合值偏晚。相对漂移 1 ppm 表示每 1,000 秒时间差变化 1 ms。拟合会吸收整体固定延迟。若两端共用已验证的时间基准，可手动将偏移设为 0 ms。','Raw difference is B minus A. Residual is the raw difference minus the modeled difference at that time. A positive residual means B is later than modeled. A drift of 1 ppm changes the difference by 1 ms in 1,000 seconds. Fitting absorbs constant delays. If a common time base is independently established, use a fixed offset of 0 ms to retain them.')}</p>
+<h3>${tx('哪些情况要人工看','When manual review matters')}</h3>
+<p>${tx('仅 A 或仅 B 表示没有找到可靠对应项，原因可能包括漏标、额外标记、错码、筛选或单位设置。短序列、周期重复码、密集事件与裁剪都容易错配。请用独立同步信号复核。证据等级描述全局配对的一致性，无法给出单个配对正确的概率。','A-only or B-only records may indicate missing or extra markers, different codes, filtering or unit errors. Check short, periodic, cropped and dense streams against independent synchronization markers. Fit evidence describes global agreement and gives no probability for an individual pair.')}</p>
+<h3>${tx('检查范围','Scope')}</h3>
+<p>${tx('日志无法单独确定刺激的物理起始时刻或硬件延迟。需要时用光电二极管或麦克风独立验证。本工具不读取 EEG 波形，不改写文件，不提供临床判断。导出的文件和打印件可能包含事件码或文件名，请先脱敏。','Logs alone cannot establish physical stimulus onset or hardware latency. Verify with a photodiode or microphone as appropriate. The tool reads no EEG waveforms, modifies no source files and offers no clinical interpretation. De-identify before sharing exports or printouts that may contain codes or filenames.')}</p>
+${btn('dismiss',tx('知道了','Close'),'','primary')}</dialog>`;
+function describeError(err){
+ const messages={
+ EMPTY:['文件为空或没有数据。','No records found.'],LIMIT:['文件超出读取限制，请分段或减少列数。','File exceeds reader limits. Split the run or remove unused columns.'],ENCODING:['请将文件另存为 UTF-8 文本。','Save a copy as UTF-8 text.'],CSV_SYNTAX:['引号格式有误，请检查分隔符和转义。','Malformed quotes. Check delimiters and escaping.'],CSV_COLUMNS:['该行列数与表头不一致。','Column count differs from the header.'],HEADER:['需要至少两个不重复的非空文字表头。','Provide at least two distinct, nonempty text headers.'],VMRK:['请检查 BrainVision 文件结构和标记编号。','Check the BrainVision marker structure and numbering.'],SEGMENTS:['发现分段标记，请先按连续记录拆分并核准各段起点。','Segment boundary detected. Split the run and verify each origin.'],COLUMNS:['请指定不同的时间列与事件码列，检查类型选择。','Choose distinct time and code columns and check the type selection.'],UNIT:['请确认时间单位和列映射。','Confirm the time unit and column mapping.'],RATE:['请填写该次记录的正采样率（Hz）。','Enter a positive sampling rate in Hz for this recording.'],TIME:['时间值无效，请检查数值、单位和采样点起始编号。','Invalid time. Check numeric values, units and sample origin.'],ORDER:['时间发生倒退，请检查顺序或按记录段拆分。','Time decreases. Check order or split at recording breaks.'],CODE:['事件码缺失、过长或含无效字符。','Event code missing, too long or invalid.'],NO_EVENTS:['所选类型没有可用事件。','No events remain after filtering.'],REQUIRED:['请分别选择两份文件。','Choose both log files.'],FILE:['请使用 .csv、.tsv 或 .vmrk 文件。','Use .csv, .tsv or .vmrk files.'],READ:['无法读取文件，请重新选择本机文件。','Could not read file. Choose a local file again.'],SETTINGS:['请检查容差和偏移参数的范围。','Check the tolerance and offset ranges.'],COUNT:['每侧最多核对 20,000 条筛选后事件，请分段。','Split the run into at most 20,000 selected events per side.'],BAD:['无法核对。请检查时间范围、单位和输入格式。','Unable to compare. Check time range, units and input format.']
+ };
+ const msg=messages[err.code]||messages.BAD;
+ return (err.side?esc(err.side)+' · ':'')+(err.row?tx('第 '+err.row+' 行 · ','Line '+err.row+' · '):'')+tx(...msg);
+}
+function warnText(code){
+ const w={
+ CHECK_COLUMNS:['核实列映射。','Verify column selection.'],CHECK_UNIT:['请核实时间单位及采样点编号起始值。','Verify units and sample origin.'],SIMULTANEOUS:['检测到相同时刻的多条事件，已保留文件顺序。','Simultaneous events kept in file order.'],MIXED_TYPES:['混合事件类型，仅按事件码核对。','Mixed event types. Only codes are compared.'],CODE_MERGE:['不同原码已规范为同一码，请确认含义一致。','Distinct raw codes were normalized to one value. Check their meaning.'],no_pairs:['搜索范围内未找到可靠的同码配对。请核对事件码、单位与偏移范围。','No reliable same-code pairs in range. Check codes, units and offset.'],few_pairs:['可用配对较少，建议补充同步锚点。','Few pairs. Add independent synchronization markers.'],low_overlap:['两端重叠比例低，检查筛选和时间范围。','Low overlap. Check filters and time spans.'],competing_offsets:['多个整体对齐方案均合理，需独立的同步信息。','Multiple alignments fit. Supply independent timing evidence.'],local_ambiguity:['局部存在相似候选配对，已标记待人工核实。','Competing local pairs require review.'],dense_events:['候选过密，请缩小偏移范围或按类型分组核对。','Too many candidates. Narrow the range or filter by type.'],unstable_timing:['时间关系不稳定，请检查时钟重置、单位或断点。','Unstable timing. Check resets, units and interruptions.'],offset_limit:['估算偏移接近搜索边界，请核实范围。','Estimate near the search boundary. Check the range.'],drift_unavailable:['证据不足以估计线性漂移，仅拟合固定偏移。','Insufficient evidence for linear drift. Used an offset only.']
+ };
+ return w[code]?tx(...w[code]):tx('请手动核实配对','Review manually')+' · '+esc(code);
+}
+function options(entries,current){
+ return entries.map(([v,label])=>`<option value="${esc(v)}"${String(v)===String(current)?' selected':''}>${esc(label)}</option>`).join('');
+}
+function field(label,id,control){return `<label class="field" for="${id}">${label}${control}</label>`;}
+function menu(label,id,entries,current,disabled=false){return field(label,id,`<select id="${id}"${disabled?' disabled':''}>${options(entries,current)}</select>`);}
+function numeric(label,id,value,lo,hi,ph=''){return field(label,id,`<input id="${id}" inputmode="decimal" type="number" min="${lo}" max="${hi}" step="any" placeholder="${esc(ph)}" value="${esc(value)}">`);}
+function fileCard(side){
+ const d=draft[side],title=side==='A'?tx('刺激程序日志','Stimulus log'):tx('采集端标记','Recording markers');
+ const selector=`<label class="drop${d?' loaded':''}" id="drop${side}">${icon('upload')}<strong>${d?esc(d.name):pending[side]?tx('读取中…','Reading…'):tx('选择文件或拖到这里','Select a file or drop it here')}</strong><span class="small">${d?d.parsed.format.toUpperCase()+' · '+d.parsed.rows.length+tx(' 条记录 · 点击替换',' records · Click to replace'):tx('支持 CSV、TSV 和 BrainVision VMRK','CSV, TSV or BrainVision VMRK')}</span><input type="file" accept=".csv,.tsv,.vmrk" id="file${side}" aria-label="${title}"></label>`;
+ let controls='';
+ if(d){
+  const p=d.parsed,c=d.config,vm=p.format==='vmrk',columns=p.headers.map((h,i)=>[i,h]),typeVals=c.type===-1?[]:[...new Set(p.rows.map(r=>r.cells[c.type]?.trim()).filter(v=>v&&(!vm||v!=='New Segment')))].slice(0,1024);
+  const cols=[[-1,tx('请选择','Choose column')],...columns];
+  controls=`<div class="columns">
+  ${menu(tx('时间列','Time column'),'time'+side,cols,c.time,vm)}
+  ${menu(tx('事件码列','Event code column'),'code'+side,cols,c.code,vm)}
+  ${menu(tx('时间单位','Time unit'),'unit'+side,['s','ms','sample0','sample1'].map(u=>[u,unitText(u)]),c.unit,vm)}
+  ${c.unit.startsWith('sample')?numeric(tx('采样率 (Hz)','Sample rate (Hz)'),'rate'+side,c.rate,0,1e9,tx('按记录填写','Required')):`<div class="field">${tx('时间换算','Time conversion')}<span class="preview" style="margin:0;padding:9px">${c.unit==='ms'?'t ÷ 1000':'t'} → s</span></div>`}
+  ${menu(tx('事件类型列','Type column'),'type'+side,[[-1,tx('不区分类型','No type column')],...columns],c.type,vm)}
+  ${menu(tx('仅保留类型','Keep type'),'filter'+side,[['',tx('全部类型','All types')],...typeVals.map(t=>[t,t])],c.filter,c.type===-1)}
+  </div>
+  <label class="fieldrow check"><input type="checkbox" id="normalize${side}"${c.normalize?' checked':''}>${tx('去除数字码前的大写 S 和空格，如 S  11 → 11','Strip uppercase S and spaces before digits, e.g. S  11 → 11')}</label>
+  ${vm?`<p class="hint" style="margin-top:10px">${tx('位置从 1 计。请查看对应 .vhdr 内的 SamplingInterval（µs），采样率为 1,000,000 除以该值。','Position starts at 1. Check SamplingInterval (µs) in the matching .vhdr. Divide 1,000,000 by that value for Hz.')}</p>`:''}
+  ${p.warnings.length?`<p class="hint" style="margin-top:9px">${p.warnings.map(warnText).join(' ')}</p>`:''}
+  <div class="preview"><strong>${tx('原文件预览 · 行号 / 时间 / 事件码','Source preview · line / time / code')}</strong>
+  ${p.rows.filter(r=>(!vm||r.cells[0]!=='New Segment')&&(!c.filter||r.cells[c.type]?.trim()===c.filter)).slice(0,3).map(r=>`<span>${r.row} &nbsp; ${esc((r.cells[c.time]??'—').slice(0,70))} &nbsp; ${esc((r.cells[c.code]??'—').slice(0,70))}</span>`).join('')}</div>`;
+ }else{
+  controls=`<p class="hint">${side==='A'?tx('表格需有表头，例如 onset 和 code。每行一个事件，按时间先后排列。','Include a header such as onset and code. List one event per row in time order.'):tx('使用同一次记录。VMRK 需要采样率，无需选择 EEG 波形。','Use the same run. VMRK needs the recording rate. No EEG waveform is needed.')}</p>`;
+ }
+ return `<section class="panel file-card"><div class="inline"><span class="index">${side}</span><h2>${title}</h2></div>${selector}${errors[side]?`<div class="notice error" role="alert">${describeError(errors[side])}</div>`:''}${controls}</section>`;
+}
+function setup(){
+ return `<main class="wrap setup"><section class="hero spread"><div class="hero-left"><h1>${tx('核对两份事件日志','Compare two event logs')}</h1><p class="muted">${tx('请使用同一段连续实验的脱敏文件。UTF-8 编码，每份最多 8 MiB，筛选后每侧最多 20,000 条。','Use de-identified files from one continuous run. UTF-8, up to 8 MiB each and 20,000 selected events per side.')}</p></div><div class="inline hero-actions">${result?btn('cancel',tx('返回上次报告','Back to report'),'back'):''}</div></section>
+ <div class="uploader">${sides.map(fileCard).join('')}</div>
+ <section class="panel run-config"><h2>${tx('时间核对设置','Timing settings')}</h2>
+ <div class="columns">${numeric(tx('允许的绝对残差 (ms)','Absolute tolerance (ms)'),'tol',conf.tol,.1,1000)}${menu(tx('时间对齐','Time alignment'),'mode',[['auto',tx('自动估计偏移与漂移','Estimate offset and drift')],['fixed',tx('手动设置固定偏移','Use a fixed offset')]],conf.mode)}${conf.mode==='auto'?numeric(tx('偏移搜索半径 (ms)','Offset search radius (ms)'),'max',conf.max,1,3600000):numeric(tx('固定 B − A (ms)','Fixed B − A (ms)'),'fixed',conf.fixed,-86400000,86400000)}</div>
+ <p class="hint">${tx('容差范围 0.1–1,000 ms，按实验协议设置。','Tolerance range 0.1–1,000 ms. Use your protocol to set it. ')}${conf.mode==='auto'?tx('自动搜索范围为 ±1 至 ±3,600,000 ms。周期重复码可能错位，建议用独立同步信号核实。','Automatic radius 1–3,600,000 ms. Verify periodic sequences with an independent sync signal.'):tx('固定偏移范围为 ±86,400,000 ms。此模式不校正漂移。','Allowed fixed offset ±86,400,000 ms. Drift is left uncorrected.')}</p></section>
+ <div id="errors">${errors.main?`<div class="notice error" role="alert">${describeError(errors.main)}</div>`:''}</div>
+ <div class="actions">${plain('sampleA',tx('下载示例 TSV','Example TSV'))}${plain('sampleB',tx('下载示例 VMRK','Example VMRK'))}${btn('run',tx('开始核对','Compare events'),'check','primary')}</div></main>`;
+}
+function clearData(){
+ ++serial;
+ draft={A:null,B:null};result=null;pending={};errors={};conf={tol:'10',mode:'auto',max:'30000',fixed:'0'};view='setup';render();
+}
+function openSetup(){
+ ++serial;
+ view='setup';errors={};pending={};
+ draft={A:null,B:null};
+ if(result&&!result.demo){
+  for(const s of sides)draft[s]={...result[s],config:{...result[s].config}};
+  conf={...result.conf};
+ }else conf={tol:'10',mode:'auto',max:'30000',fixed:'0'};
+ render();
+}
+function createSource(filename,text,rate=''){
+ const p=MarkerRead.parse(text,filename);
+ return {name:filename,parsed:p,config:{...p.defaults,rate,normalize:p.format==='vmrk'}};
+}
+async function acceptFile(side,file){
+ if(!file)return;
+ const ticket={serial};
+ pending[side]=ticket;draft[side]=null;delete errors[side];delete errors.main;render();
+ try{
+  if(!/\.(csv|tsv|vmrk)$/i.test(file.name))throw {code:'FILE'};
+  if(file.size>8388608)throw {code:'LIMIT'};
+  const bytes=await file.arrayBuffer();
+  if(ticket!==pending[side]||ticket.serial!==serial)return;
+  let text;
+  try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{throw {code:'ENCODING'};}
+  draft[side]=createSource(file.name,text);
+ }catch(e){
+  if(ticket!==pending[side]||ticket.serial!==serial)return;
+  errors[side]={side,code:e.code||'READ',row:e.row};
+ }
+ if(ticket===pending[side]&&ticket.serial===serial){delete pending[side];render();}
+}
+function run(demo=false){
+ const counts={ok:0,late:0,missing:0,extra:0,ambiguous:0};
+ if(pending.A||pending.B)return;
+ delete errors.main;
+ if(!draft.A||!draft.B){
+  if(!errors.A&&!errors.B)errors.main={code:'REQUIRED'};
+  render();document.querySelector('.notice.error')?.scrollIntoView({block:'center'});return;
+ }
+ errors={};
+ const values={};
+ for(const side of sides){
+  const d=draft[side];
+  try{
+   values[side]=MarkerRead.extract(d.parsed,d.config);
+   if(values[side].events.length>20000)throw {code:'COUNT'};
+  }catch(e){errors[side]={side,code:e.code||'BAD',row:e.row};}
+ }
+ if(errors.A||errors.B){render();document.querySelector('.notice.error')?.scrollIntoView({block:'center'});return;}
+ const toleranceMs=Number(conf.tol),maxOffsetMs=conf.mode==='auto'?Number(conf.max):30000,offsetMs=conf.mode==='auto'?null:Number(conf.fixed);
+ if(!(toleranceMs>=.1&&toleranceMs<=1000&&maxOffsetMs>=1&&maxOffsetMs<=3600000&&(offsetMs===null||(conf.fixed.trim()!==''&&Math.abs(offsetMs)<=86400000)))){
+  errors.main={code:'SETTINGS'};render();return;
+ }
+ let analysis;
+ try{analysis=MarkerCore.analyze(values.A.events,values.B.events,{toleranceMs,maxOffsetMs,offsetMs});}catch(e){errors.main={code:'BAD'};render();return;}
+ const issues=[],all=[],byStatus={ok:[],missing:[],extra:[],late:[],ambiguous:[]};
+ analysis.items.forEach((item,i)=>{counts[item.status]++;all.push(i);byStatus[item.status].push(i);if(item.status!=='ok')issues.push(i);});
+ result={A:{...draft.A,...values.A},B:{...draft.B,...values.B},demo,analysis,counts,issues,all,byStatus,conf:{...conf},toleranceMs};
+ draft={A:null,B:null};++serial;errors={};pending={};filter=issues.length?'issues':'all';page=0;selected=-1;view='report';render();window.scrollTo(0,0);
+}
+function showDemo(){
+ ++serial;errors={};pending={};conf={tol:'10',mode:'auto',max:'30000',fixed:'0'};
+ const {a,b,rate}=MarkerDemo;
+ draft={A:createSource(a.filename,a.text),B:createSource(b.filename,b.text,String(rate))};run(true);
+}
+const metric=(label,v,unit,detail,ic,cls='')=>`<div class="metric ${cls}"><dt class="metric-top">${icon(ic)}${label}</dt><dd>${v}${unit?`<span>${unit}</span>`:''}</dd><div class="subline">${detail}</div></div>`;
+const pill=status=>`<span class="status ${status}"><i class="token"></i>${statusText(status)}</span>`;
+function describeSource(s){
+ const d=result[s],c=d.config,h=d.parsed.headers;
+ const hz=c.unit.startsWith('sample')?' · '+esc(c.rate)+' Hz':'';
+ return `<div><strong>${s} · <bdi>${esc(d.name)}</bdi></strong><p>${tx('时间列','Time')} ${esc(h[c.time])} (${unitText(c.unit)}${hz})<br>${tx('事件码列','Code')} ${esc(h[c.code])} · ${tx('类型筛选','Type filter')} ${c.filter?esc(h[c.type])+' = '+esc(c.filter):tx('全部','All')}<br>${tx('去除 S 前缀','Strip S prefix')} ${c.normalize?tx('是','On'):tx('否','Off')} · ${tx('保留','Kept')} ${d.events.length} · ${tx('跳过','Skipped')} ${d.skipped}</p></div>`;
+}
+function describeFit(){
+ const r=result.analysis;
+ const windowText=Number.isFinite(r.windowMs)?` · ${tx('配对窗','Pairing window')} ±${number(r.windowMs,1)} ms`:'';
+ const radius=result.conf.mode==='auto'?` · ${tx('搜索范围','Offset range')} ±${esc(result.conf.max)} ms`:'';
+ return `${methodText(r.method)}${radius}${windowText} · ${tx('容差','Tolerance')} ±${result.toleranceMs} ms`;
+}
+function tableHead(){
+ const cols=[tx('核对结果','Result'),tx('A 行号','A line'),tx('A 原码','A code'),tx('A 时间 (s)','A time (s)'),tx('B 行号','B line'),tx('B 原码','B code'),tx('B 时间 (s)','B time (s)'),tx('原差 (ms)','Raw Δ (ms)'),tx('残差 (ms)','Residual (ms)')];
+ return `<thead><tr>${cols.map(t=>`<th scope="col">${t}</th>`).join('')}</tr></thead>`;
+}
+const orig=e=>e?.rawCode??e?.code??'—';
+function markupRow(i,print=false){
+ const item=result.analysis.items[i],a=result.A.events[item.a],b=result.B.events[item.b];
+ return `<tr class="${item.status}${!print&&i===selected?' focus':''}"${print?'':` id="row${i}" tabindex="-1"`}><td>${pill(item.status)}</td><td>${a?.row??'—'}</td><td class="code">${esc(orig(a))}</td><td>${number(a?.t,4)}</td><td>${b?.row??'—'}</td><td class="code">${esc(orig(b))}</td><td>${number(b?.t,4)}</td><td>${number(item.deltaMs,2,true)}</td><td class="${item.status==='late'?'emph':''}">${number(item.residualMs,2,true)}</td></tr>`;
+}
+function report(){
+ const {A,B,counts,analysis:r,demo,issues,all,toleranceMs}=result,n=issues.length,paired=counts.ok+counts.late;
+ const notes=[...r.warnings.map(warnText),...sides.flatMap(s=>result[s].warnings.map(w=>s+' · '+warnText(w)))];
+ const method=methodText(r.method);
+ const legend=tx('残差超限','Out of tolerance');
+ const ref=Number.isFinite(r.referenceSec)?tx('在 A 时间 ','At A ')+number(r.referenceSec,3)+' s':tx('参考时刻未知','Reference unavailable');
+ const statusNames=['missing','extra','late','ambiguous'];
+ return `<main class="wrap">
+ <section class="hero spread"><div class="hero-left"><div class="inline heading"><h1>${tx('脑电事件核对','EEG event check')}</h1>${demo?`<span class="chip">${tx('合成示例','Synthetic demo')}</span>`:`<span class="chip teal">${tx('本机记录','Local files')}</span>`}</div>
+ <div class="files">${sides.map(s=>`<div class="fileTag"><strong>${s}</strong><bdi class="filename" title="${esc(result[s].name)}">${esc(result[s].name)}</bdi><span>· ${result[s].events.length} ${tx('条','events')}</span></div>`).join('')}</div></div>
+ <div class="inline hero-actions">${btn('print',tx('打印报告','Print report'),'print')}${btn('edit',demo?tx('导入我的数据','Use my data'):tx('更换文件或设置','Files and settings'),demo?'upload':'tune','primary')}</div></section>
+ ${notes.length?`<div class="notice" role="status"><strong>${tx('请留意','Review before interpreting')}</strong><ul>${notes.map(n=>`<li>${n}</li>`).join('')}</ul></div>`:''}
+ <dl class="panel stats">
+ ${metric(tx('待复核','Needs review'),n,'',tx('共 '+all.length+' 条核对记录',all.length+' comparison rows'),'flag',n?'warn':'good')}
+ ${metric(tx('容差内','In tolerance'),counts.ok,'',tx('配对 '+paired+' 组，容差 ±'+toleranceMs+' ms',paired+' pairs · ±'+toleranceMs+' ms'),'ok','good')}
+ ${metric(tx('相对偏移','Relative offset'),number(r.offsetMs,2,true),Number.isFinite(r.offsetMs)?'ms':'',ref,'time')}
+ ${metric(tx('相对漂移','Relative drift'),number(r.driftPpm,2,true),Number.isFinite(r.driftPpm)?'ppm':'',method,'trend')}
+ </dl>
+ <div class="visuals"><section class="panel chart-card"><div class="spread chart-title"><h2>${tx('事件时间残差','Event timing residuals')}</h2><div class="legend"><span><i></i>${tx('容差内','In tolerance')}</span><span><i class="outlier"></i>${legend}</span></div></div>
+ <div id="chart"></div><p class="chart-foot">${tx('原差 = 采集时间 B − 刺激时间 A。残差 = 原差 − 预期时间差。正值表示采集端标记相对预期偏晚。','Raw Δ = recording time B − stimulus time A. Residual = raw Δ − modeled difference. Positive values indicate later markers.')}</p></section>
+ <section class="panel insight"><div class="spread"><h2>${tx('复核清单','Review list')}</h2><span class="stamp${r.confidence!=='high'?' caution':''}">${tx('配对证据','Evidence · ')}${confidenceText(r.confidence)}</span></div>
+ <p class="muted">${tx('选择一类记录，查看两侧原始行号。','Select a category to inspect source lines.')}</p>
+ <div class="issue-list">${statusNames.map(s=>`<button type="button" data-filter="${s}" class="issue-line ${s}" aria-pressed="${filter===s}" ${counts[s]?'':'disabled'}><span class="token"></span>${statusText(s)}<span class="count">${counts[s]}</span>${icon('next')}</button>`).join('')}</div>
+ <p class="small">${tx('两侧数量相同也可能错位。单边记录需对照事件码与筛选条件。日志偏移无法单独确定硬件延迟。','Equal counts can hide mismatches. Check codes and filters for unmatched events. Logs alone cannot establish hardware latency.')}</p></section></div>
+ <section id="review" class="panel table-card"><div class="spread table-top"><div class="inline"><h2>${tx('源行对照','Source lines')}</h2>
+ <div class="tabs"><button id="issues" aria-pressed="${filter==='issues'}">${tx('待复核','Review')} ${n}</button><button id="all" aria-pressed="${filter==='all'}">${tx('全部','All')} ${all.length}</button></div>
+ <span id="subset" class="chip" hidden></span></div>
+ <div class="inline no-print">${btn('csv',tx('导出待复核 CSV','Review CSV'),'save','mini')}${btn('allCsv',tx('导出全部 CSV','All rows CSV'),'save','mini')}</div></div>
+ <div id="regularTable"><p class="swipe-hint" id="swipeHint" hidden>${tx('左右滑动表格，查看两侧时间差与残差。','Swipe the table to see both times and the residual.')}</p><div id="tableFrame" class="table-wrap" tabindex="0" aria-label="${tx('左右滚动查看完整表格','Scroll horizontally for all columns')}"><table>${tableHead()}<tbody id="tableBody"></tbody></table></div>
+ <div class="spread table-end"><span>${tx('源行从 1 计，含表头与空行。导出前请确认已脱敏。','Line numbers start at 1 and include headers and blanks. De-identify before export.')}</span><div class="inline">${btn('prev',tx('上一页','Prev'),'','mini')}<span id="position" role="status"></span>${btn('next',tx('下一页','Next'),'','mini')}</div></div></div>
+ <div class="print-only">${n?`<table>${tableHead()}<tbody>${issues.slice(0,200).map(i=>markupRow(i,true)).join('')}</tbody></table>`:''}<p class="print-note">${n>200?tx('仅打印前 200 条待复核记录。完整内容请导出 CSV。','First 200 review rows only. Use CSV for the full list.'):tx('仅列待复核记录，共 '+n+' 条。源行从 1 计，含表头。','Review rows only ('+n+'). Lines start at 1 and include headers.')}</p></div></section>
+ <details class="panel section no-print"><summary>${tx('核对参数与输入说明','Settings and file details')}</summary><div class="details"><div class="detail-grid">${sides.map(describeSource).join('')}</div>
+ <h3>${tx('本次核对','This comparison')}</h3><p>${describeFit()}</p>
+ <p>${tx('保留两侧原始码。CSV 中类似公式的事件码会在开头加英文单引号，建议将码值列作为文本导入，避免前导零丢失。','Original codes are shown. CSV prefixes formula-like codes with an apostrophe. Import code columns as text to preserve leading zeros.')}</p>
+ ${demo?`<h3>${tx('合成数据真值','Synthetic ground truth')}</h3><p>${tx('合成两端各 100 条标记。A 为 0 秒时偏移 +180 ms，注入 +80 ppm 漂移、抖动和采样量化。去掉第 37 个事件，增加码 99，给第 68 个事件增加 44 ms 延迟。拟合值会与注入值略有差别。','100 events per stream. Injected +180 ms at A = 0 s, +80 ppm drift, jitter and sample quantization. Event 37 was omitted, code 99 inserted and event 68 delayed by 44 ms. Fitted values may differ from these inputs.')}</p><div class="inline">${plain('sampleA',tx('下载示例 TSV','Download TSV'))}${plain('sampleB',tx('下载示例 VMRK','Download VMRK'))}</div>`:''}</div></details>
+ <section class="print-only section"><h3>${tx('核对参数','Settings')}</h3><p>${describeFit()}</p><div class="detail-grid">${sides.map(describeSource).join('')}</div><p>${tx('报告仅供科研数据核对。依据连续记录内的同码事件配对。重复周期需独立核验。','Research use only. Same-code matches within one continuous run. Independently verify periodic sequences.')}</p></section></main>`;
+}
+let printing=false;
+function refreshHint(){
+ const frame=$('tableFrame');
+ if(!frame)return;
+ $('swipeHint').hidden=frame.scrollWidth<=frame.clientWidth+1;
+}
+function draw(){
+ if(view!=='report'||!$('chart'))return;
+ const r=result.analysis;
+ MarkerChart.draw($('chart'),{items:r.items,a:result.A.events,b:result.B.events,toleranceMs:result.toleranceMs,offsetMs:r.offsetMs,referenceSec:r.referenceSec,driftPpm:r.driftPpm,english,printing:printing||!!window.matchMedia?.('print')?.matches,onChoose:choose});
+ refreshHint();
+}
+const PAGE=50;
+function visibleRows(){return filter==='all'?result.all:filter==='issues'?result.issues:result.byStatus[filter];}
+function paintRows(){
+ const rows=visibleRows(),n=rows.length;
+ const start=page*PAGE,end=Math.min(start+PAGE,n);
+ $('tableBody').innerHTML=n?rows.slice(start,end).map(i=>markupRow(i)).join(''):`<tr><td class="empty" colspan="9">${tx('此筛选条件下没有记录。','No records in this selection.')}</td></tr>`;
+ $('position').textContent=n?`${start+1}–${end} / ${n}`:'0 / 0';
+ $('prev').disabled=page===0;$('next').disabled=end===n;
+ $('prev').hidden=$('next').hidden=n<=PAGE;
+ $('issues').setAttribute('aria-pressed',String(filter==='issues'));
+ $('all').setAttribute('aria-pressed',String(filter==='all'));
+ $('subset').hidden=filter==='issues'||filter==='all';
+ $('subset').textContent=statusText(filter)||'';
+ refreshHint();
+ document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
+}
+function choose(i){
+ const item=result.analysis.items[i];
+ if(!item)return;
+ filter=item.status==='ok'?'all':'issues';selected=i;page=Math.floor(visibleRows().indexOf(i)/PAGE);paintRows();
+ const row=$('row'+i);
+ row.focus({preventScroll:true});row.scrollIntoView({block:'center',inline:'nearest'});
+}
+function changeFilter(value,scroll=false){
+ filter=value;page=0;selected=-1;paintRows();
+ if(scroll)$('review').scrollIntoView({block:'nearest'});
+}
+function save(name,text,mime){
+ const url=URL.createObjectURL(new Blob([text],{type:mime}));
+ const a=document.createElement('a');a.download=name;a.href=url;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+function downloadCSV(all){
+ const rows=all?result.all:result.issues,r=result.analysis;
+ const lines=['status,A_row,A_code,A_time_s,B_row,B_code,B_time_s,delta_B_minus_A_ms,residual_ms,A_match_code,B_match_code,tolerance_ms,fit_method,fit_evidence,reference_A_s,offset_ms,drift_ppm,association_window_ms,flags'];
+ const protect=v=>{
+  let t=String(v??'');if(/^[\s\u200b-\u200f\u202a-\u202e\ufeff]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/u.test(t)||/^[\t\r\n]/.test(t))t="'"+t;
+  return '"'+t.replace(/"/g,'""')+'"';
+ };
+ const precise=v=>Number.isFinite(v)?String(+v.toFixed(9)):'';
+ const flags=protect([...r.warnings,...sides.flatMap(s=>result[s].warnings.map(w=>s+'_'+w))].join('|'));
+ for(const i of rows){
+  const x=r.items[i],a=result.A.events[x.a],b=result.B.events[x.b];
+  lines.push([x.status,a?.row,protect(a?.rawCode??a?.code),precise(a?.t),b?.row,protect(b?.rawCode??b?.code),precise(b?.t),precise(x.deltaMs),precise(x.residualMs),protect(a?.code),protect(b?.code),result.toleranceMs,r.method,r.confidence,precise(r.referenceSec),precise(r.offsetMs),precise(r.driftPpm),precise(r.windowMs),flags].join(','));
+ }
+ save('marker-check-'+(all?'all':'review')+'.csv','\uFEFF'+lines.join('\r\n')+'\r\n','text/csv;charset=utf-8');
+}
+function click(id,fn){const el=$(id);if(el)el.addEventListener('click',fn);}
+function bindSetup(){
+ for(const s of sides){
+  const input=$('file'+s),drop=$('drop'+s);
+  input.onchange=()=>acceptFile(s,input.files[0]);
+  drop.ondragover=e=>{e.preventDefault();drop.classList.add('active');};
+  drop.ondragleave=()=>drop.classList.remove('active');
+  drop.ondrop=e=>{e.preventDefault();drop.classList.remove('active');acceptFile(s,e.dataTransfer.files[0]);};
+  const source=draft[s];
+  if(source){
+   for(const key of ['time','code','type','filter','unit','normalize','rate']){
+    const node=$(key+s);if(!node)continue;
+    const change=()=>{
+     if(key==='type')source.config.filter='';
+     source.config[key]=key==='normalize'?node.checked:['time','code','type'].includes(key)?Number(node.value):node.value;
+     delete errors[s];delete errors.main;
+     if(key!=='rate'){render();$(key+s)?.focus({preventScroll:true});}
+    };
+    node.addEventListener(key==='rate'?'input':'change',change);
+   }
+  }
+ }
+ for(const key of ['mode','max','fixed','tol']){
+  const el=$(key);if(!el)continue;
+  el.addEventListener(key==='mode'?'change':'input',()=>{conf[key]=el.value;delete errors.main;if(key==='mode'){render();$('mode').focus({preventScroll:true});}});
+ }
+ $('run').disabled=!!(pending.A||pending.B);
+ click('run',()=>run(false));
+ click('cancel',()=>{++serial;pending={};draft={A:null,B:null};errors={};view='report';render();window.scrollTo(0,0);});
+}
+function render(){
+ document.documentElement.lang=english?'en':'zh-CN';
+ document.title='Marker Check · '+tx('脑电事件核对','EEG event check');
+ app.innerHTML=header()+(view==='report'?report():setup())+footer()+methodDialog();
+ click('lang',()=>{english=!english;render();$('lang').focus({preventScroll:true});});
+ click('help',()=>$('method').showModal());
+ click('closeHelp',()=>$('method').close());
+ click('dismiss',()=>$('method').close());
+ click('sampleA',()=>save(MarkerDemo.a.filename,MarkerDemo.a.text,'text/tab-separated-values;charset=utf-8'));
+ click('sampleB',()=>save(MarkerDemo.b.filename,MarkerDemo.b.text,'text/plain;charset=utf-8'));
+ click('clear',()=>{clearData();window.scrollTo(0,0);});
+ click('demo',showDemo);
+ if(view==='setup'){bindSetup();return;}
+ click('edit',()=>{openSetup();window.scrollTo(0,0);});click('print',()=>window.print());
+ click('issues',()=>changeFilter('issues'));click('all',()=>changeFilter('all'));
+ click('csv',()=>downloadCSV(false));click('allCsv',()=>downloadCSV(true));
+ click('next',()=>{if((page+1)*PAGE<visibleRows().length){page++;paintRows();$('review').scrollIntoView({block:'start'});}});
+ click('prev',()=>{if(page>0){page--;paintRows();$('review').scrollIntoView({block:'start'});}});
+ document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>changeFilter(filter===b.dataset.filter?'issues':b.dataset.filter,true)));
+ paintRows();draw();
+}
+let resizeRequest;
+addEventListener('resize',()=>{cancelAnimationFrame(resizeRequest);resizeRequest=requestAnimationFrame(draw);});
+addEventListener('beforeprint',()=>{printing=true;draw();});
+addEventListener('afterprint',()=>{printing=false;draw();});
+window.matchMedia?.('print')?.addEventListener?.('change',draw);
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>e.preventDefault());
+showDemo();
+})();
+
+
+</script>
+</body>
+</html>

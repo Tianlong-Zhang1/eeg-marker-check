@@ -1,0 +1,40 @@
+name: Format support / 格式适配
+description: Check an input format or discuss a batch adapter. Only use invented examples.
+title: "[Format] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Public discussion. Do not attach real logs, personal details, private links or credentials.
+        公开讨论区，只能使用虚构示例，请勿上传真实文件、个人信息、私有链接或访问凭据。
+  - type: dropdown
+    id: scope
+    attributes:
+      label: What would help? / 希望解决什么问题？
+      options:
+        - "Import help / 导入问题"
+        - "Custom file layout / 自定义格式"
+        - "Batch workflow / 批量处理"
+    validations:
+      required: true
+  - type: input
+    id: format
+    attributes:
+      label: File types and units / 文件类型与单位
+      placeholder: "TSV (seconds) + .vmrk (1000 Hz)"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected output / 预期结果
+      placeholder: "Example: a table with one row per unmatched event and its original line number."
+    validations:
+      required: true
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Public information / 公开信息
+      options:
+        - label: "I included no real data or identifiers. / 未提供真实记录或身份标识。"
+          required: true
