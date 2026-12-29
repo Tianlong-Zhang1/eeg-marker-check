@@ -71,7 +71,7 @@ async function upload(p,side,name,text) {
   await p.waitForFunction(n=>document.body.innerText.includes(n)||document.querySelector('.notice.error'),name);
 }
 function literalTable(delta) {
-  const codes = ['=1+1','<b>literal</b>','+3','-5','@code','汉字','A,B','A"B','007'];
+  const codes = ['=1+1','<b>literal</b>','+3','-5','@code','汉字','A,B','A"B','007',"'=1+1","''=1+1","'label"];
   return 'onset,code\r\n'+Array.from({length:40},(_,i)=>{
     const value=(codes[i] || 'C'+i).replaceAll('"','""');
     return ((i*1.15+delta).toFixed(4))+',"'+value+'"';
@@ -89,7 +89,7 @@ const checkWarnings = async p => {
   return err;
 };
 async function main() {
-  const browser = await chromium.launch({channel:'chrome',headless:true,args:[
+  const browser = await chromium.launch({channel:'chrome',headless:true,chromiumSandbox:true,args:[
     '--disable-background-networking','--disable-component-update','--no-first-run'
   ]});
   record.chrome=browser.version();
@@ -306,6 +306,30 @@ async function main() {
       await upload(p,'A','log-1.tsv',ex('tsv'));
       await upload(p,'B','two-runs.vmrk',ex('vmrk')+'Mk102=New Segment,,120000,1,0\r\n');
       record.segmentError=await checkWarnings(p);
+      await upload(p,'B','reset.vmrk','[Marker Infos]\nMk1=Response,R 1,100,1,0\nMk2=New Segment,,1,1,0\nMk3=Stimulus,S 1,201,1,0');
+      record.resetError=await checkWarnings(p);
+      assert.match(record.resetError,/第 3 行|Line 3/);
+    });
+    await test('manual-warnings',async p=>{
+      await openSetup(p);
+      const raw=['time_ms,code,type',...Array.from({length:20},(_,i)=>i+',E'+i+',Stimulus')].join('\n');
+      await upload(p,'A','log-unit.csv',raw);
+      await upload(p,'B','recorded-unit.csv',raw.replace('time_ms','onset_s').replaceAll('Stimulus','Response'));
+      await p.locator('#unitA').selectOption('s');
+      await p.locator('#typeA').selectOption('-1');
+      await click(p,'#run');
+      assert.match(await body(p),/列名不一致/);
+      assert.match(await body(p),/未按事件类型筛选/);
+      await click(p,'#lang');
+      assert.match(await body(p),/differs from the column heading/);
+      assert.match(await body(p),/No type filter applied/);
+      const rows=await download(p,'#allCsv','warnings-all');
+      assert.equal(rows.length,21);
+      assert.equal(rows[2][rows[0].indexOf('A_time_s')],'1');
+      for(const f of ['A_UNIT_CONFLICT','A_TYPES_NOT_FILTERED','B_TYPES_NOT_FILTERED']){
+        assert.ok(rows.slice(1).every(r=>r[rows[0].indexOf('flags')].split('|').includes(f)),f);
+      }
+      await assertLayout(p);
     });
     await test('ambiguous',async p=>{
       await openSetup(p);
@@ -315,6 +339,7 @@ async function main() {
       await click(p,'#run');
       await p.locator('#tableBody tr').first().waitFor();
       assert.ok(await visible(p,'.notice'));
+      assert.match(await body(p),/配对证据不足/);
       assert.equal(await p.locator('#tableBody .ok').count(),0);
       const data=await download(p,'#csv','periodic-issues');
       assert.equal(data.length,81);
@@ -338,6 +363,10 @@ async function main() {
         assert.ok(!cells.includes(code),'Unsafe CSV cell '+code);
       }
       for(const code of ['<b>literal</b>','汉字','A,B','A"B','007'])assert.ok(cells.includes(code),'Lost code '+code);
+      for (const key of ['A_code','B_code','A_match_code','B_match_code']) {
+        const col=rows[0].indexOf(key);
+        assert.deepEqual([1,10,11,12].map(i=>rows[i][col]),["'=1+1","''=1+1","'''=1+1","''label"]);
+      }
     });
     await test('mobile',async p=>{
       note('mobile',await assertLayout(p));

@@ -117,6 +117,52 @@ test('BrainVision rejects gaps in continuity instead of concatenating discontinu
   rejects('SEGMENTS', () => markers('Mk1=New Segment,,1,1,0','Mk2=New Segment,,1,1,0'),8);
 });
 
+test('a late reset to sample 1 is rejected even after a filtered-out marker', () => {
+  for (const first of ['Stimulus','Response','Comment']) {
+    rejects('SEGMENTS', () => markers('Mk1='+first+',A,100,1,0','Mk2=New Segment,,1,1,0',
+      'Mk3=Stimulus,B,201,1,0'),8);
+  }
+});
+
+test('a single segment at the first sample can tie with another marker', () => {
+  const m = markers('Mk1=Stimulus,A,1,1,0','Mk2=new  segment,,1,1,0','Mk3=Stimulus,B,3,1,0');
+  const out = extract(m,{rate:1000});
+  assert.deepEqual(out.events.map(e => [e.t,e.row]), [[0,7],[.002,9]]);
+  assert.equal(out.skipped,1);
+});
+
+test('explicit time units and origins are checked against the selected column, without overriding it', () => {
+  for (const [name,expected,unit,t] of [['onset_s','s','ms',.004],['时间（毫秒）','ms','s',4],
+    ['Sample_1','sample1','sample0',.008],['采样点0','sample0','sample1',.006],
+    ['time (msec)','ms','sample1',.006],['Position','sample0','ms',.004]]) {
+    const data = table('onset,code,'+name+'\n1,X,4');
+    const read = u => extract(data,{time:2,unit:u,rate:500});
+    assert.ok(read(unit).warnings.includes('UNIT_CONFLICT'),name);
+    assert.equal(read(unit).events[0].t,t);
+    assert.ok(!read(expected).warnings.includes('UNIT_CONFLICT'),name);
+  }
+  assert.ok(!extract(table('sample,code\n1,A'),{rate:1,unit:'sample1'}).warnings.includes('UNIT_CONFLICT'));
+  assert.ok(!extract(table('time,value\n1,A'),{unit:'ms'}).warnings.includes('UNIT_CONFLICT'));
+});
+
+test('time columns with equivalent spellings still require review', () => {
+  const p = table('time_s,time (s),code\n1,2,A');
+  assert.ok(p.warnings.includes('CHECK_COLUMNS'));
+  assert.equal(extract(p,{time:1}).events[0].t,2);
+});
+
+test('ignoring a type column keeps a warning, including single-label inputs', () => {
+  const a = table('onset,value,type\n0,A,stim\n1,A,button');
+  const b = table('onset,value,type\n0,A,stim\n1,B,stim');
+  for (const p of [a,b]) {
+    assert.ok(extract(p,{type:-1}).warnings.includes('TYPES_NOT_FILTERED'));
+    assert.ok(!extract(p,{filter:'stim'}).warnings.includes('TYPES_NOT_FILTERED'));
+    assert.ok(!extract(p,{type:-1,code:2}).warnings.includes('TYPES_NOT_FILTERED'));
+  }
+  assert.ok(extract(b).warnings.includes('TYPES_NOT_FILTERED'));
+  assert.ok(extract(a).warnings.includes('MIXED_TYPES'));
+});
+
 test('BrainVision rejects malformed records and does not silently discard a second section', () => {
   for (const s of ['Mk0=Type,A,1,1,0','Mk1=Type,A,1','Mk1=Type,A,1,x,0','Mk1=Type,A,1,1,-2',
     'Mk1=Type,A,1,1,0,,','Mk1=Type,A,1,3,1,0','Mk1=,A,1,1,0','broken','[Marker Infos]']) {

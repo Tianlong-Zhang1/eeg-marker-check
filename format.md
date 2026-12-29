@@ -6,6 +6,10 @@ Compare **one continuous recording** at a time. Use a local copy of each log wit
 
 ## CSV and TSV · 逗号或制表符分隔的文本
 
+The selected unit controls the calculation. If it disagrees with a recognized heading such as `time_ms` or `sample1`, review the `UNIT_CONFLICT` flag. `TYPES_NOT_FILTERED` and `MIXED_TYPES` remind you to compare like events. Equal codes can have different meanings across types.
+
+核对按你选择的单位计算。如果与 `time_ms`、`sample1` 等可识别列名不符，结果会标出 `UNIT_CONFLICT`。看到 `TYPES_NOT_FILTERED` 或 `MIXED_TYPES` 时，请检查是否只比较了同类事件。同一码可能在不同类型中代表不同含义。
+
 Example of a stimulus log in seconds, with a leading zero that matters.
 
 刺激程序示例。时间单位为秒，事件码保留前导零。
@@ -37,9 +41,9 @@ Use a UTF-8 `.vmrk` containing a single `[Marker Infos]` section. The reader use
 
 上传含一个 `[Marker Infos]` 区段的 UTF-8 文件。程序读取类型、描述和一基位置。采样率为 250 Hz 时，第 1 点为 0 秒，第 1000 点为 3.996 秒。请手动填写该次记录的采样率。如果对应的 `.vhdr` 内 `SamplingInterval` 以微秒计，采样率等于 1000000 除以该值。程序不会读取头文件或脑电波形。
 
-The reader accepts the standard five marker fields and an optional empty or 20-digit date field. It decodes `\1` and byte 0x01 as commas in the type and description. Dates, file links, sizes and channels play no role in matching. One `New Segment` marker at sample 1 is excluded as metadata. Multiple such markers or one starting elsewhere stop the check. Split at verified boundaries and reset both timelines per run. When available, `Stimulus` is preselected. Otherwise inspect the types and choose the desired records.
+The reader accepts the standard five marker fields and an optional empty or 20-digit date field. It decodes `\1` and byte 0x01 as commas in the type and description. Dates, file links, sizes and channels play no role in matching. One `New Segment` marker at sample 1 is excluded as metadata. The check stops on a second segment marker, on one starting elsewhere, or when a marker at a later sample has already appeared, even if it would be filtered out. Split at verified boundaries and reset both timelines per run. When available, `Stimulus` is preselected. Otherwise inspect the types and choose the desired records.
 
-常规标记有五个字段，可附空白或 20 位日期字段。类型与描述中的 `\1` 和 0x01 表示逗号。日期、关联文件、时长和通道不参与配对。第 1 个采样点的单个 `New Segment` 只计入跳过数。遇到多段或其他位置的分段标记时停止核对。请按确认过的边界分段，各段分别校准时间。含 `Stimulus` 时默认只选该类型。
+常规标记有五个字段，可附空白或 20 位日期字段。类型与描述中的 `\1` 和 0x01 表示逗号。日期、关联文件、时长和通道不参与配对。第 1 个采样点的单个 `New Segment` 只计入跳过数。若分段标记出现多次、位置不是第 1 点，或它之前已有位置大于 1 的标记，程序会停在对应行。即使先前的标记会被类型筛选排除也一样。请按确认过的边界分段，各段分别校准时间。含 `Stimulus` 时默认只选该类型。
 
 ## Code and order checks · 码值与顺序
 

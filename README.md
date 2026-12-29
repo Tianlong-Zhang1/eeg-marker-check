@@ -38,14 +38,14 @@
 
 - **时间基准**。偏移在首个已选 A 事件处报告。原差为 B 减 A。残差为原差减去预期的相对时间差。空白漂移值表示没有采用漂移项。日志本身不能证明硬件延迟、刺激实际出现时刻或误差来源。
 - **Matching.** A bounded, sampled search proposes offsets from shared codes and timing neighborhoods. Ordered one-to-one matching uses a wider association window than the residual tolerance. A robust fit only introduces drift when there are at least eight suitable pairs spanning 20 s and the trend improves the fit. The association window and evidence flags are in the export. Repeating codes, recording gaps and incorrect units require particular care.
-- **数据保护**。下载的单文件可断网运行，日志只在浏览器内存中处理，不改写输入。在线试用需要访问托管平台。处理受限数据时，请遵循所在机构的数据管理要求，使用已审查的离线副本。报告会显示文件名，导出含事件码，分享前请脱敏。CSV 中可能触发公式的事件码前会补英文单引号，表格软件导入时请将码值列指定为文本以保留前导零。
-- **Privacy and scope.** The downloaded HTML runs without a network connection and keeps input logs in memory. The hosted demo requires a web request to the hosting provider. For restricted data, use a reviewed offline copy and follow your institution’s data rules. Reports display filenames and exports include codes. De-identify before sharing. Formula-like codes receive an apostrophe in CSV. Import code columns as text to keep leading zeros. The checks concern research logs only and provide no clinical interpretation.
+- **数据保护**。下载的单文件可断网运行，日志只在浏览器内存中处理，不改写输入。在线试用需要访问托管平台。处理受限数据时，请遵循所在机构的数据管理要求，使用已审查的离线副本。报告会显示文件名，导出含事件码，分享前请脱敏。CSV 中可能被解析为公式或原本以英文单引号开头的事件码前会补一个英文单引号。按文本导入码值列可保留前导零。程序读取导出文件时，去掉带前缀的码值开头的一个英文单引号即可复原。
+- **Privacy and scope.** The downloaded HTML runs without a network connection and keeps input logs in memory. The hosted demo requires a web request to the hosting provider. For restricted data, use a reviewed offline copy and follow your institution’s data rules. Reports display filenames and exports include codes. De-identify before sharing. CSV exports add one apostrophe to formula-like codes and to any code already starting with an apostrophe. Import code columns as text to keep leading zeros. When reading the raw CSV programmatically, strip one leading apostrophe from each prefixed code to recover its value. The checks concern research logs only and provide no clinical interpretation.
 
 [文件规范与示例 · Formats](format.md) · [科学边界、验证和技术依据 · Methods and checks](science-review.md) · [合成真值 · Ground truth](examples/truth.json)
 
 ## Rebuild and test · 复现
 
-Use Node.js 20 or later. Building the app and running the 52 unit and synthetic checks requires no packages or network connection.
+Use Node.js 20 or later. Building the app and running the 57 unit and synthetic checks requires no packages or network connection.
 
 ```sh
 node build.cjs

@@ -232,6 +232,19 @@ input[type=checkbox]{accent-color:#077465;width:16px;height:16px;margin:0}
     return [...values];
   }
 
+  // Use the same hints for the initial suggestion and for a later manual selection.
+  const headingKey = s => s.toLowerCase().replace(/[\s_./()（）\[\]-]/g, '');
+  const timeHints = new Map();
+  for (const base of ['onset','time','timestamp','latency','start','stimtime','eventtime','markertime','时间','时间戳','起始时间','刺激时间']) {
+    timeHints.set(base, {unit:'s', uncertain:base !== 'onset', explicit:false});
+    for (const suffix of ['s','seconds','sec','second','秒']) timeHints.set(base + suffix, {unit:'s', explicit:true});
+    for (const suffix of ['ms','msec','milliseconds','millisecond','毫秒']) timeHints.set(base + suffix, {unit:'ms', explicit:true});
+  }
+  for (const base of ['sample','samples','sampleindex','samplepoint','position','采样点','采样序号']) {
+    timeHints.set(base, {unit:'sample0', uncertain:true, explicit:false});
+    for (const suffix of ['0','1']) timeHints.set(base + suffix, {unit:'sample'+suffix, explicit:true});
+  }
+
   // Record the first physical line, even when a quoted field spans several lines.
   function delimited(text, format) {
     const sep = format === 'tsv' ? '\t' : ',';
@@ -286,24 +299,10 @@ input[type=checkbox]{accent-color:#077465;width:16px;height:16px;margin:0}
     }
     if (!rows.length) fail('EMPTY');
     const warnings = [];
-    const fields = headers.map(s => s.toLowerCase().replace(/[\s_./()（）\[\]-]/g, ''));
-    const timeKeys = ['onset','time','timestamp','latency','start','stimtime','eventtime','markertime','时间','时间戳','起始时间','刺激时间'];
-    const sampleKeys = ['sample','samples','sampleindex','samplepoint','position','采样点','采样序号'];
-    const seconds = ['s','seconds','sec','second','秒'];
-    const millis = ['ms','msec','milliseconds','millisecond','毫秒'];
+    const fields = headers.map(headingKey);
     const candidates = [];
-    for (const base of timeKeys) {
-      for (const suffix of ['', ...seconds, ...millis]) {
-        const col = fields.indexOf(base + suffix);
-        if (col >= 0) candidates.push({col, unit: millis.includes(suffix) ? 'ms' : 's',
-          uncertain: !suffix && base !== 'onset'});
-      }
-    }
-    for (const base of sampleKeys) {
-      for (const suffix of ['', '0', '1']) {
-        const col = fields.indexOf(base + suffix);
-        if (col >= 0) candidates.push({col, unit: suffix === '1' ? 'sample1' : 'sample0', uncertain: !suffix});
-      }
+    for (const [key, hint] of timeHints) {
+      for (let col=fields.indexOf(key); col>=0; col=fields.indexOf(key,col+1)) candidates.push({col, ...hint});
     }
     const find = keys => keys.map(k => fields.indexOf(k)).filter(k => k >= 0);
     const codeCols = find(['code','eventcode','triggercode','stimcode','markercode','value','trigger','marker','description',
@@ -323,7 +322,7 @@ input[type=checkbox]{accent-color:#077465;width:16px;height:16px;margin:0}
 
   function vmrkFile(text) {
     const rows = [], seen = new Set();
-    let inMarkers = false, found = false, segment = false, line = 0;
+    let inMarkers = false, found = false, segment = false, progressed = false, line = 0;
     // Scan, rather than split the full input into a potentially huge array of blank lines.
     const eol = /\r\n?|\n/g;
     for (let pos = 0; pos < text.length; ) {
@@ -360,9 +359,12 @@ input[type=checkbox]{accent-color:#077465;width:16px;height:16px;margin:0}
       if ((cells[3] && !uint(cells[3])) ||
           (cells[4] && cells[4] !== '-1' && !uint(cells[4]))) fail('VMRK', line);
       if (isSegment(kind)) {
-        if (segment || Number(cells[2]) !== 1) fail('SEGMENTS', line);
+        if (segment || progressed || Number(cells[2]) !== 1) fail('SEGMENTS', line);
         segment = true;
       }
+      // A return to sample 1 after any later marker can indicate a new run,
+      // even when that earlier marker will be removed by the type filter.
+      if (Number(cells[2]) > 1) progressed = true;
       rows.push({row: line, cells});
     }
     if (!found) fail('VMRK');
@@ -401,6 +403,14 @@ input[type=checkbox]{accent-color:#077465;width:16px;height:16px;margin:0}
     const hz = sample ? numeric(rate, 'RATE') : 1;
     if (hz <= 0) fail('RATE');
     const events = [], warnings = new Set(parsed.warnings), source = new Map(), kinds = new Set();
+    if (!vmrk) {
+      const hint = timeHints.get(headingKey(headers[time]));
+      if (hint?.explicit ? hint.unit !== unit : (hint?.unit === 'sample0' && !sample)) warnings.add('UNIT_CONFLICT');
+      if (hint?.uncertain) warnings.add('CHECK_UNIT');
+      if (type === -1 && defaults.type >= 0 && defaults.type !== code && defaults.type !== time && parsed.types.length) {
+        warnings.add('TYPES_NOT_FILTERED');
+      }
+    }
     let skipped = 0;
     for (const {row, cells} of rows) {
       const kind = type === -1 ? '' : cells[type].trim();
@@ -426,6 +436,7 @@ input[type=checkbox]{accent-color:#077465;width:16px;height:16px;margin:0}
     }
     if (!events.length) fail('NO_EVENTS');
     if (kinds.size > 1) warnings.add('MIXED_TYPES');
+    else if (type >= 0 && !filter && !kinds.has('')) warnings.add('TYPES_NOT_FILTERED');
     return {events, skipped, warnings: [...warnings]};
   }
   globalThis.MarkerRead = Object.freeze({parse, extract});
@@ -1399,7 +1410,7 @@ const mark='<svg viewBox="0 0 36 36" class="mark" aria-hidden="true"><rect width
 const btn=(id,text,ic='',cls='')=>`<button type="button" class="btn ${cls}" id="${id}">${ic?icon(ic):''}${text}</button>`;
 const plain=(id,text)=>`<button type="button" class="plain" id="${id}">${text}</button>`;
 const header=()=>`<header class="site-head"><div class="wrap spread"><div class="wordmark">${mark}Marker Check</div><div class="head-actions"><span class="secure">${icon('lock')}${tx('文件仅在本机处理','Processed locally')}</span>${plain('help',tx('方法与限制','Methods'))}${btn('lang',tx('EN','中文'))}</div></div></header>`;
-const footer=()=>`<footer class="wrap spread"><span>Marker Check · v1.0 &nbsp; ${tx('用于科研数据核对，无需上传文件。','Local checks for research data. No upload required.')}</span><div class="inline">${plain('demo',tx('查看合成示例','Load demo'))}${plain('clear',tx('清空数据','Clear data'))}</div></footer>`;
+const footer=()=>`<footer class="wrap spread"><span>Marker Check · v1.0.1 &nbsp; ${tx('用于科研数据核对，无需上传文件。','Local checks for research data. No upload required.')}</span><div class="inline">${plain('demo',tx('查看合成示例','Load demo'))}${plain('clear',tx('清空数据','Clear data'))}</div></footer>`;
 const methodDialog=()=>`<dialog id="method" class="dialog" aria-labelledby="methodTitle">
 <div class="spread"><h2 id="methodTitle">${tx('如何解读核对结果','How to read this report')}</h2><button class="btn mini" id="closeHelp" aria-label="${tx('关闭','Close')}">${icon('x')}</button></div>
 <h3>${tx('需要同一段实验的两份事件日志','Use logs from one continuous run')}</h3>
@@ -1415,13 +1426,15 @@ const methodDialog=()=>`<dialog id="method" class="dialog" aria-labelledby="meth
 ${btn('dismiss',tx('知道了','Close'),'','primary')}</dialog>`;
 function describeError(err){
  const messages={
- EMPTY:['文件为空或没有数据。','No records found.'],LIMIT:['文件超出读取限制，请分段或减少列数。','File exceeds reader limits. Split the run or remove unused columns.'],ENCODING:['请将文件另存为 UTF-8 文本。','Save a copy as UTF-8 text.'],CSV_SYNTAX:['引号格式有误，请检查分隔符和转义。','Malformed quotes. Check delimiters and escaping.'],CSV_COLUMNS:['该行列数与表头不一致。','Column count differs from the header.'],HEADER:['需要至少两个不重复的非空文字表头。','Provide at least two distinct, nonempty text headers.'],VMRK:['请检查 BrainVision 文件结构和标记编号。','Check the BrainVision marker structure and numbering.'],SEGMENTS:['发现分段标记，请先按连续记录拆分并核准各段起点。','Segment boundary detected. Split the run and verify each origin.'],COLUMNS:['请指定不同的时间列与事件码列，检查类型选择。','Choose distinct time and code columns and check the type selection.'],UNIT:['请确认时间单位和列映射。','Confirm the time unit and column mapping.'],RATE:['请填写该次记录的正采样率（Hz）。','Enter a positive sampling rate in Hz for this recording.'],TIME:['时间值无效，请检查数值、单位和采样点起始编号。','Invalid time. Check numeric values, units and sample origin.'],ORDER:['时间发生倒退，请检查顺序或按记录段拆分。','Time decreases. Check order or split at recording breaks.'],CODE:['事件码缺失、过长或含无效字符。','Event code missing, too long or invalid.'],NO_EVENTS:['所选类型没有可用事件。','No events remain after filtering.'],REQUIRED:['请分别选择两份文件。','Choose both log files.'],FILE:['请使用 .csv、.tsv 或 .vmrk 文件。','Use .csv, .tsv or .vmrk files.'],READ:['无法读取文件，请重新选择本机文件。','Could not read file. Choose a local file again.'],SETTINGS:['请检查容差和偏移参数的范围。','Check the tolerance and offset ranges.'],COUNT:['每侧最多核对 20,000 条筛选后事件，请分段。','Split the run into at most 20,000 selected events per side.'],BAD:['无法核对。请检查时间范围、单位和输入格式。','Unable to compare. Check time range, units and input format.']
+ EMPTY:['文件为空或没有数据。','No records found.'],LIMIT:['文件超出读取限制，请分段或减少列数。自动识别的类型列最多 1,024 种标签。','File exceeds reader limits. Split the run or remove unused columns. A detected type column accepts up to 1,024 labels.'],ENCODING:['请将文件另存为 UTF-8 文本。','Save a copy as UTF-8 text.'],CSV_SYNTAX:['引号格式有误，请检查分隔符和转义。','Malformed quotes. Check delimiters and escaping.'],CSV_COLUMNS:['该行列数与表头不一致。','Column count differs from the header.'],HEADER:['需要至少两个不重复的非空文字表头。','Provide at least two distinct, nonempty text headers.'],VMRK:['请检查 BrainVision 文件结构和标记编号。','Check the BrainVision marker structure and numbering.'],SEGMENTS:['发现分段标记，请先按连续记录拆分并核准各段起点。','Segment boundary detected. Split the run and verify each origin.'],COLUMNS:['请指定不同的时间列与事件码列，检查类型选择。','Choose distinct time and code columns and check the type selection.'],UNIT:['请确认时间单位和列映射。','Confirm the time unit and column mapping.'],RATE:['请填写该次记录的正采样率（Hz）。','Enter a positive sampling rate in Hz for this recording.'],TIME:['时间值无效，请检查数值、单位和采样点起始编号。','Invalid time. Check numeric values, units and sample origin.'],ORDER:['时间发生倒退，请检查顺序或按记录段拆分。','Time decreases. Check order or split at recording breaks.'],CODE:['事件码缺失、过长或含无效字符。','Event code missing, too long or invalid.'],NO_EVENTS:['所选类型没有可用事件。','No events remain after filtering.'],REQUIRED:['请分别选择两份文件。','Choose both log files.'],FILE:['请使用 .csv、.tsv 或 .vmrk 文件。','Use .csv, .tsv or .vmrk files.'],READ:['无法读取文件，请重新选择本机文件。','Could not read file. Choose a local file again.'],SETTINGS:['请检查容差和偏移参数的范围。','Check the tolerance and offset ranges.'],COUNT:['每侧最多核对 20,000 条筛选后事件，请分段。','Split the run into at most 20,000 selected events per side.'],BAD:['无法核对。请检查时间范围、单位和输入格式。','Unable to compare. Check time range, units and input format.']
  };
  const msg=messages[err.code]||messages.BAD;
  return (err.side?esc(err.side)+' · ':'')+(err.row?tx('第 '+err.row+' 行 · ','Line '+err.row+' · '):'')+tx(...msg);
 }
 function warnText(code){
  const w={
+ UNIT_CONFLICT:['所选单位或采样起点与列名不一致。结果按手动选择计算，请确认。','The unit or sample origin differs from the column heading. Check your selection before using these results.'],
+ TYPES_NOT_FILTERED:['未按事件类型筛选。请确认两侧相同事件码的含义一致。','No type filter applied. Verify that matching codes mean the same thing on both sides.'],
  CHECK_COLUMNS:['核实列映射。','Verify column selection.'],CHECK_UNIT:['请核实时间单位及采样点编号起始值。','Verify units and sample origin.'],SIMULTANEOUS:['检测到相同时刻的多条事件，已保留文件顺序。','Simultaneous events kept in file order.'],MIXED_TYPES:['混合事件类型，仅按事件码核对。','Mixed event types. Only codes are compared.'],CODE_MERGE:['不同原码已规范为同一码，请确认含义一致。','Distinct raw codes were normalized to one value. Check their meaning.'],no_pairs:['搜索范围内未找到可靠的同码配对。请核对事件码、单位与偏移范围。','No reliable same-code pairs in range. Check codes, units and offset.'],few_pairs:['可用配对较少，建议补充同步锚点。','Few pairs. Add independent synchronization markers.'],low_overlap:['两端重叠比例低，检查筛选和时间范围。','Low overlap. Check filters and time spans.'],competing_offsets:['多个整体对齐方案均合理，需独立的同步信息。','Multiple alignments fit. Supply independent timing evidence.'],local_ambiguity:['局部存在相似候选配对，已标记待人工核实。','Competing local pairs require review.'],dense_events:['候选过密，请缩小偏移范围或按类型分组核对。','Too many candidates. Narrow the range or filter by type.'],unstable_timing:['时间关系不稳定，请检查时钟重置、单位或断点。','Unstable timing. Check resets, units and interruptions.'],offset_limit:['估算偏移接近搜索边界，请核实范围。','Estimate near the search boundary. Check the range.'],drift_unavailable:['证据不足以估计线性漂移，仅拟合固定偏移。','Insufficient evidence for linear drift. Used an offset only.']
  };
  return w[code]?tx(...w[code]):tx('请手动核实配对','Review manually')+' · '+esc(code);
@@ -1437,7 +1450,7 @@ function fileCard(side){
  const selector=`<label class="drop${d?' loaded':''}" id="drop${side}">${icon('upload')}<strong>${d?esc(d.name):pending[side]?tx('读取中…','Reading…'):tx('选择文件或拖到这里','Select a file or drop it here')}</strong><span class="small">${d?d.parsed.format.toUpperCase()+' · '+d.parsed.rows.length+tx(' 条记录 · 点击替换',' records · Click to replace'):tx('支持 CSV、TSV 和 BrainVision VMRK','CSV, TSV or BrainVision VMRK')}</span><input type="file" accept=".csv,.tsv,.vmrk" id="file${side}" aria-label="${title}"></label>`;
  let controls='';
  if(d){
-  const p=d.parsed,c=d.config,vm=p.format==='vmrk',columns=p.headers.map((h,i)=>[i,h]),typeVals=c.type===-1?[]:[...new Set(p.rows.map(r=>r.cells[c.type]?.trim()).filter(v=>v&&(!vm||v!=='New Segment')))].slice(0,1024);
+  const p=d.parsed,c=d.config,vm=p.format==='vmrk',columns=p.headers.map((h,i)=>[i,h]),typeVals=c.type===-1?[]:[...new Set(p.rows.map(r=>r.cells[c.type]?.trim()).filter(v=>v&&(!vm||!/^new\s+segment$/i.test(v))))].slice(0,1024);
   const cols=[[-1,tx('请选择','Choose column')],...columns];
   controls=`<div class="columns">
   ${menu(tx('时间列','Time column'),'time'+side,cols,c.time,vm)}
@@ -1561,6 +1574,7 @@ function markupRow(i,print=false){
 function report(){
  const {A,B,counts,analysis:r,demo,issues,all,toleranceMs}=result,n=issues.length,paired=counts.ok+counts.late;
  const notes=[...r.warnings.map(warnText),...sides.flatMap(s=>result[s].warnings.map(w=>s+' · '+warnText(w)))];
+ if(r.confidence==='low')notes.unshift(tx('配对证据不足。请先用独立的同步标记复核，不能据此确定漏标或多标。','Insufficient matching evidence. Check independent timing markers before concluding that triggers are missing or extra.'));
  const method=methodText(r.method);
  const legend=tx('残差超限','Out of tolerance');
  const ref=Number.isFinite(r.referenceSec)?tx('在 A 时间 ','At A ')+number(r.referenceSec,3)+' s':tx('参考时刻未知','Reference unavailable');
@@ -1591,7 +1605,7 @@ function report(){
  <div class="print-only">${n?`<table>${tableHead()}<tbody>${issues.slice(0,200).map(i=>markupRow(i,true)).join('')}</tbody></table>`:''}<p class="print-note">${n>200?tx('仅打印前 200 条待复核记录。完整内容请导出 CSV。','First 200 review rows only. Use CSV for the full list.'):tx('仅列待复核记录，共 '+n+' 条。源行从 1 计，含表头。','Review rows only ('+n+'). Lines start at 1 and include headers.')}</p></div></section>
  <details class="panel section no-print"><summary>${tx('核对参数与输入说明','Settings and file details')}</summary><div class="details"><div class="detail-grid">${sides.map(describeSource).join('')}</div>
  <h3>${tx('本次核对','This comparison')}</h3><p>${describeFit()}</p>
- <p>${tx('保留两侧原始码。CSV 中类似公式的事件码会在开头加英文单引号，建议将码值列作为文本导入，避免前导零丢失。','Original codes are shown. CSV prefixes formula-like codes with an apostrophe. Import code columns as text to preserve leading zeros.')}</p>
+ <p>${tx('保留两侧原始码。CSV 中类似公式或以英文单引号开头的事件码会再加一个英文单引号，建议将码值列作为文本导入，避免前导零丢失。','Original codes are shown. CSV prefixes formula-like codes and codes starting with an apostrophe with one extra apostrophe. Import code columns as text to preserve leading zeros.')}</p>
  ${demo?`<h3>${tx('合成数据真值','Synthetic ground truth')}</h3><p>${tx('合成两端各 100 条标记。A 为 0 秒时偏移 +180 ms，注入 +80 ppm 漂移、抖动和采样量化。去掉第 37 个事件，增加码 99，给第 68 个事件增加 44 ms 延迟。拟合值会与注入值略有差别。','100 events per stream. Injected +180 ms at A = 0 s, +80 ppm drift, jitter and sample quantization. Event 37 was omitted, code 99 inserted and event 68 delayed by 44 ms. Fitted values may differ from these inputs.')}</p><div class="inline">${plain('sampleA',tx('下载示例 TSV','Download TSV'))}${plain('sampleB',tx('下载示例 VMRK','Download VMRK'))}</div>`:''}</div></details>
  <section class="print-only section"><h3>${tx('核对参数','Settings')}</h3><p>${describeFit()}</p><div class="detail-grid">${sides.map(describeSource).join('')}</div><p>${tx('报告仅供科研数据核对。依据连续记录内的同码事件配对。重复周期需独立核验。','Research use only. Same-code matches within one continuous run. Independently verify periodic sequences.')}</p></section></main>`;
 }
@@ -1642,7 +1656,7 @@ function downloadCSV(all){
  const rows=all?result.all:result.issues,r=result.analysis;
  const lines=['status,A_row,A_code,A_time_s,B_row,B_code,B_time_s,delta_B_minus_A_ms,residual_ms,A_match_code,B_match_code,tolerance_ms,fit_method,fit_evidence,reference_A_s,offset_ms,drift_ppm,association_window_ms,flags'];
  const protect=v=>{
-  let t=String(v??'');if(/^[\s\u200b-\u200f\u202a-\u202e\ufeff]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/u.test(t)||/^[\t\r\n]/.test(t))t="'"+t;
+  let t=String(v??'');if(t.startsWith("'")||/^[\s\u200b-\u200f\u202a-\u202e\ufeff]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/u.test(t)||/^[\t\r\n]/.test(t))t="'"+t;
   return '"'+t.replace(/"/g,'""')+'"';
  };
  const precise=v=>Number.isFinite(v)?String(+v.toFixed(9)):'';

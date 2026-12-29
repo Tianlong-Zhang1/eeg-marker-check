@@ -48,6 +48,19 @@
     return [...values];
   }
 
+  // Use the same hints for the initial suggestion and for a later manual selection.
+  const headingKey = s => s.toLowerCase().replace(/[\s_./()（）\[\]-]/g, '');
+  const timeHints = new Map();
+  for (const base of ['onset','time','timestamp','latency','start','stimtime','eventtime','markertime','时间','时间戳','起始时间','刺激时间']) {
+    timeHints.set(base, {unit:'s', uncertain:base !== 'onset', explicit:false});
+    for (const suffix of ['s','seconds','sec','second','秒']) timeHints.set(base + suffix, {unit:'s', explicit:true});
+    for (const suffix of ['ms','msec','milliseconds','millisecond','毫秒']) timeHints.set(base + suffix, {unit:'ms', explicit:true});
+  }
+  for (const base of ['sample','samples','sampleindex','samplepoint','position','采样点','采样序号']) {
+    timeHints.set(base, {unit:'sample0', uncertain:true, explicit:false});
+    for (const suffix of ['0','1']) timeHints.set(base + suffix, {unit:'sample'+suffix, explicit:true});
+  }
+
   // Record the first physical line, even when a quoted field spans several lines.
   function delimited(text, format) {
     const sep = format === 'tsv' ? '\t' : ',';
@@ -102,24 +115,10 @@
     }
     if (!rows.length) fail('EMPTY');
     const warnings = [];
-    const fields = headers.map(s => s.toLowerCase().replace(/[\s_./()（）\[\]-]/g, ''));
-    const timeKeys = ['onset','time','timestamp','latency','start','stimtime','eventtime','markertime','时间','时间戳','起始时间','刺激时间'];
-    const sampleKeys = ['sample','samples','sampleindex','samplepoint','position','采样点','采样序号'];
-    const seconds = ['s','seconds','sec','second','秒'];
-    const millis = ['ms','msec','milliseconds','millisecond','毫秒'];
+    const fields = headers.map(headingKey);
     const candidates = [];
-    for (const base of timeKeys) {
-      for (const suffix of ['', ...seconds, ...millis]) {
-        const col = fields.indexOf(base + suffix);
-        if (col >= 0) candidates.push({col, unit: millis.includes(suffix) ? 'ms' : 's',
-          uncertain: !suffix && base !== 'onset'});
-      }
-    }
-    for (const base of sampleKeys) {
-      for (const suffix of ['', '0', '1']) {
-        const col = fields.indexOf(base + suffix);
-        if (col >= 0) candidates.push({col, unit: suffix === '1' ? 'sample1' : 'sample0', uncertain: !suffix});
-      }
+    for (const [key, hint] of timeHints) {
+      for (let col=fields.indexOf(key); col>=0; col=fields.indexOf(key,col+1)) candidates.push({col, ...hint});
     }
     const find = keys => keys.map(k => fields.indexOf(k)).filter(k => k >= 0);
     const codeCols = find(['code','eventcode','triggercode','stimcode','markercode','value','trigger','marker','description',
@@ -139,7 +138,7 @@
 
   function vmrkFile(text) {
     const rows = [], seen = new Set();
-    let inMarkers = false, found = false, segment = false, line = 0;
+    let inMarkers = false, found = false, segment = false, progressed = false, line = 0;
     // Scan, rather than split the full input into a potentially huge array of blank lines.
     const eol = /\r\n?|\n/g;
     for (let pos = 0; pos < text.length; ) {
@@ -176,9 +175,12 @@
       if ((cells[3] && !uint(cells[3])) ||
           (cells[4] && cells[4] !== '-1' && !uint(cells[4]))) fail('VMRK', line);
       if (isSegment(kind)) {
-        if (segment || Number(cells[2]) !== 1) fail('SEGMENTS', line);
+        if (segment || progressed || Number(cells[2]) !== 1) fail('SEGMENTS', line);
         segment = true;
       }
+      // A return to sample 1 after any later marker can indicate a new run,
+      // even when that earlier marker will be removed by the type filter.
+      if (Number(cells[2]) > 1) progressed = true;
       rows.push({row: line, cells});
     }
     if (!found) fail('VMRK');
@@ -217,6 +219,14 @@
     const hz = sample ? numeric(rate, 'RATE') : 1;
     if (hz <= 0) fail('RATE');
     const events = [], warnings = new Set(parsed.warnings), source = new Map(), kinds = new Set();
+    if (!vmrk) {
+      const hint = timeHints.get(headingKey(headers[time]));
+      if (hint?.explicit ? hint.unit !== unit : (hint?.unit === 'sample0' && !sample)) warnings.add('UNIT_CONFLICT');
+      if (hint?.uncertain) warnings.add('CHECK_UNIT');
+      if (type === -1 && defaults.type >= 0 && defaults.type !== code && defaults.type !== time && parsed.types.length) {
+        warnings.add('TYPES_NOT_FILTERED');
+      }
+    }
     let skipped = 0;
     for (const {row, cells} of rows) {
       const kind = type === -1 ? '' : cells[type].trim();
@@ -242,6 +252,7 @@
     }
     if (!events.length) fail('NO_EVENTS');
     if (kinds.size > 1) warnings.add('MIXED_TYPES');
+    else if (type >= 0 && !filter && !kinds.has('')) warnings.add('TYPES_NOT_FILTERED');
     return {events, skipped, warnings: [...warnings]};
   }
   globalThis.MarkerRead = Object.freeze({parse, extract});
