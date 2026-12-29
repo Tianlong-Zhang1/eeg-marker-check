@@ -1,5 +1,7 @@
 # EEG Marker Check · 脑电事件核对
 
+[中文在线试用](https://eeg-marker-check-lab.right-birch-2948.chatgpt.site/check?lang=zh) · [Try the demo in English](https://eeg-marker-check-lab.right-birch-2948.chatgpt.site/check?lang=en) · [定制服务与询价 / Format adapters](https://eeg-marker-check-lab.right-birch-2948.chatgpt.site/?lang=en#support) · [Offline downloads / 离线下载](https://github.com/Tianlong-Zhang1/eeg-marker-check/releases/latest)
+
 **两份日志各有 100 条事件，为什么还有 3 处要查？** 演示里，刺激端第 38 行没有对应采集标记，采集端第 64 行多出一个码 99。另一组配对的原始时间差为 230 ms，扣除估计偏移和漂移后，仍晚了约 44 ms。工具会把这三条记录单独列出来，保留两端的文件行号。
 
 **Both logs contain 100 events. Three records still need review.** In the synthetic example, one recorded marker is missing, an extra code 99 takes its place in the count, and another marker is about 44 ms later than the fitted time. Select any flagged point to inspect the original lines.
@@ -36,8 +38,8 @@
 
 - **时间基准**。偏移在首个已选 A 事件处报告。原差为 B 减 A。残差为原差减去预期的相对时间差。空白漂移值表示没有采用漂移项。日志本身不能证明硬件延迟、刺激实际出现时刻或误差来源。
 - **Matching.** A bounded, sampled search proposes offsets from shared codes and timing neighborhoods. Ordered one-to-one matching uses a wider association window than the residual tolerance. A robust fit only introduces drift when there are at least eight suitable pairs spanning 20 s and the trend improves the fit. The association window and evidence flags are in the export. Repeating codes, recording gaps and incorrect units require particular care.
-- **数据保护**。网页不加载第三方脚本、字体或跟踪器，不上传文件，不向浏览器存储写入日志，不改写输入。建议使用脱敏副本。报告会显示文件名，导出含事件码。CSV 中可能触发公式的事件码前会补英文单引号，表格软件导入时请将码值列指定为文本以保留前导零。
-- **Privacy and scope.** This app makes no network calls, uses no persistent browser storage for logs, and does not modify inputs. Filenames appear in reports and codes in exports. De-identify before sharing. Formula-like codes receive an apostrophe in CSV. Import code columns as text to keep leading zeros. The checks concern research logs only and provide no clinical interpretation.
+- **数据保护**。下载的单文件可断网运行，日志只在浏览器内存中处理，不改写输入。在线试用需要访问托管平台。处理受限数据时，请遵循所在机构的数据管理要求，使用已审查的离线副本。报告会显示文件名，导出含事件码，分享前请脱敏。CSV 中可能触发公式的事件码前会补英文单引号，表格软件导入时请将码值列指定为文本以保留前导零。
+- **Privacy and scope.** The downloaded HTML runs without a network connection and keeps input logs in memory. The hosted demo requires a web request to the hosting provider. For restricted data, use a reviewed offline copy and follow your institution’s data rules. Reports display filenames and exports include codes. De-identify before sharing. Formula-like codes receive an apostrophe in CSV. Import code columns as text to keep leading zeros. The checks concern research logs only and provide no clinical interpretation.
 
 [文件规范与示例 · Formats](format.md) · [科学边界、验证和技术依据 · Methods and checks](science-review.md) · [合成真值 · Ground truth](examples/truth.json)
 
